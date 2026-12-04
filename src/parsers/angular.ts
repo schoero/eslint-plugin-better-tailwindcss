@@ -56,7 +56,7 @@ export function getLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: 
     if(!matchesName(selector.name.toLowerCase(), name.toLowerCase())){ return literals; }
 
     if(isBoundAttributeName(attribute)){
-      if(!selector.match || selector.match.some(matcher => matcher.type === MatcherType.String)){
+      if(!selector.match || hasStringMatcher(selector.match)){
         literals.push(...createLiteralsByAngularBoundAttributeName(ctx, attribute));
       }
       return literals;
@@ -67,7 +67,7 @@ export function getLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: 
       return literals;
     }
 
-    if(isTextAttribute(attribute) && selector.match.some(matcher => matcher.type === MatcherType.String)){
+    if(isTextAttribute(attribute) && hasStringMatcher(selector.match)){
       literals.push(...createLiteralsByAngularTextAttribute(ctx, attribute));
     }
     if(isBoundAttribute(attribute) && isASTWithSource(attribute.value)){
@@ -80,6 +80,10 @@ export function getLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: 
   return literals
     .filter(deduplicateLiterals)
     .map(addAttribute(name));
+}
+
+function hasStringMatcher(matchers: SelectorMatcher[]): boolean {
+  return matchers.some(matcher => matcher.type === MatcherType.String);
 }
 
 function createLiteralsByAngularAst(ctx: Rule.RuleContext, ast: AST): Literal[] {

@@ -13,7 +13,7 @@ import {
 import { DEFAULT_SELECTORS } from "better-tailwindcss:options/default-options.js";
 import { MatcherType, SelectorKind } from "better-tailwindcss:types/rule.js";
 
-import type { InferOutput } from "valibot";
+import type { GenericSchema, InferInput, InferOutput } from "valibot";
 
 
 const STRING_SELECTOR_MATCHER_SCHEMA = strictObject({
@@ -187,12 +187,18 @@ const VARIABLE_SELECTOR_SCHEMA = strictObject({
   name: SELECTOR_NAME_SCHEMA
 });
 
-export const SELECTOR_SCHEMA = union([
+const SELECTOR_UNION_SCHEMA = union([
   ATTRIBUTE_SELECTOR_SCHEMA,
   CALLEE_SELECTOR_SCHEMA,
   TAG_SELECTOR_SCHEMA,
   VARIABLE_SELECTOR_SCHEMA
 ]);
+
+// #444
+export const SELECTOR_SCHEMA: GenericSchema<
+  InferInput<typeof SELECTOR_UNION_SCHEMA>,
+  InferOutput<typeof SELECTOR_UNION_SCHEMA>
+> = SELECTOR_UNION_SCHEMA;
 
 export type Selector = InferOutput<typeof SELECTOR_SCHEMA>;
 
@@ -203,12 +209,12 @@ export const SELECTORS_SCHEMA = pipe(
 
 export type Selectors = InferOutput<typeof SELECTORS_SCHEMA>;
 
-export const EXTENDS_SELECTORS_SCHEMA = pipe(
-  strictObject({
-    extends: array(SELECTOR_SCHEMA)
-  }),
-  description("Selectors that are added to the default selectors. In rule options, they are added to the selectors from the settings instead.")
-);
+export const EXTENDS_SELECTORS_SCHEMA = strictObject({
+  extends: pipe(
+    array(SELECTOR_SCHEMA),
+    description("Selectors that are added to the default selectors. In rule options, they are added to the selectors from the settings instead.")
+  )
+});
 
 export const SELECTORS_OPTION_SCHEMA = strictObject({
   selectors: optional(

@@ -27,7 +27,7 @@ describe("monorepo cwd resolution", async () => {
       "packages/website/src/index.jsx": /* tsx */`
         export default () => <div class=" flex " />;
       `
-    }, true);
+    }, { outsideProject: true });
   });
 
   afterEach(() => {

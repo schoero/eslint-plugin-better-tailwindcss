@@ -735,4 +735,33 @@ describe("angular", () => {
     });
   });
 
+  it("should still lint the right side of a logical and nested in the left side of a logical or", () => {
+    lint(noRestrictedClasses, {
+      invalid: [
+        {
+          angular: `<img [class]="isActive && 'restricted' || 'restricted'" />`,
+          angularOutput: `<img [class]="isActive && 'allowed' || 'allowed'" />`,
+
+          errors: 2,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [ngClass]="isActive && 'restricted' || 'restricted'" />`,
+          angularOutput: `<img [ngClass]="isActive && 'allowed' || 'allowed'" />`,
+
+          errors: 2,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        }
+      ]
+    });
+  });
+
 });

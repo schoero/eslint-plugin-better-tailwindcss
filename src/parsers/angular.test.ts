@@ -662,4 +662,106 @@ describe("angular", () => {
     });
   });
 
+  it("should not treat strings nested in the left side of a logical and as classes", () => {
+    lint(noRestrictedClasses, {
+      invalid: [
+        {
+          angular: `<img [class]="mode === 'restricted' && 'restricted'" />`,
+          angularOutput: `<img [class]="mode === 'restricted' && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [class]="(mode === 'restricted' || isActive) && 'restricted'" />`,
+          angularOutput: `<img [class]="(mode === 'restricted' || isActive) && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [class]="modes['restricted'] && 'restricted'" />`,
+          angularOutput: `<img [class]="modes['restricted'] && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [ngClass]="mode === 'restricted' && 'restricted'" />`,
+          angularOutput: `<img [ngClass]="mode === 'restricted' && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [ngClass]="(mode === 'restricted' || isActive) && 'restricted'" />`,
+          angularOutput: `<img [ngClass]="(mode === 'restricted' || isActive) && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [ngClass]="modes['restricted'] && 'restricted'" />`,
+          angularOutput: `<img [ngClass]="modes['restricted'] && 'allowed'" />`,
+
+          errors: 1,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        }
+      ]
+    });
+  });
+
+  it("should still lint the right side of a logical and nested in the left side of a logical or", () => {
+    lint(noRestrictedClasses, {
+      invalid: [
+        {
+          angular: `<img [class]="isActive && 'restricted' || 'restricted'" />`,
+          angularOutput: `<img [class]="isActive && 'allowed' || 'allowed'" />`,
+
+          errors: 2,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        },
+        {
+          angular: `<img [ngClass]="isActive && 'restricted' || 'restricted'" />`,
+          angularOutput: `<img [ngClass]="isActive && 'allowed' || 'allowed'" />`,
+
+          errors: 2,
+          options: [{
+            restrict: [
+              { fix: "allowed", pattern: "restricted" }
+            ]
+          }]
+        }
+      ]
+    });
+  });
+
 });

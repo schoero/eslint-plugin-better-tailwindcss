@@ -1,8 +1,11 @@
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
+import { segment } from "better-tailwindcss:utils/segment.js";
 
 import type { MessageStyleOption } from "better-tailwindcss:options/schemas/common.js";
+import type { DissectedClass } from "better-tailwindcss:tailwindcss/dissect-classes.js";
 import type { BracesMeta, Indentation, Literal, QuoteMeta } from "better-tailwindcss:types/ast.js";
 import type { Warning } from "better-tailwindcss:types/async.js";
+import type { Context } from "better-tailwindcss:types/rule.js";
 
 
 export function getWhitespace(classes: string) {
@@ -229,6 +232,38 @@ export function matchesName(pattern: string, name: string | undefined): boolean 
 
   const match = getCachedRegex(pattern).exec(name);
   return !!match && match[0] === name;
+}
+
+export function isClassIgnored(
+  ctx: Pick<Context, "version">,
+  ignoredClassRegexes: RegExp[],
+  className: string,
+  { prefix, separator }: Pick<DissectedClass, "prefix" | "separator">,
+  areVariantsKnown: (prefixedVariants: string) => boolean = () => true
+): boolean {
+  if(ignoredClassRegexes.length === 0){
+    return false;
+  }
+
+  const isMatching = (name: string) => ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(name));
+
+  if(isMatching(className)){
+    return true;
+  }
+
+  const utility = segment(className, separator).at(-1) ?? "";
+  const prefixedVariants = className.slice(0, className.length - utility.length);
+
+  // in tailwindcss 3 the prefix is already part of the utility
+  const leadingPrefix = ctx.version.major >= 4 && prefix !== "" && className.startsWith(`${prefix}${separator}`)
+    ? `${prefix}${separator}`
+    : "";
+
+  if(prefixedVariants === leadingPrefix){
+    return false;
+  }
+
+  return isMatching(`${leadingPrefix}${utility}`) && areVariantsKnown(prefixedVariants);
 }
 
 export function replacePlaceholders(template: string, match: RegExpMatchArray | string[]): string {

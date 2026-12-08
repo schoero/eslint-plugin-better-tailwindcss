@@ -66,6 +66,10 @@ List of regex patterns for classes that should not report logical property sugge
 
 This can be useful for classes that intentionally use physical directions.
 
+The patterns are also tested against the class name without its variants, so `^pl-4$` also ignores `md:pl-4` and `hover:pl-4`.
+
+If you use a Tailwind CSS prefix, include it in the pattern. For example, with the prefix `tw`, `^tw:pl-4$` ignores `tw:pl-4` and `tw:md:pl-4`.
+
 **Type**: `string[]`  
 **Default**: `[]`
 

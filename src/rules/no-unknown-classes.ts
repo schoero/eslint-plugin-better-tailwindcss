@@ -11,12 +11,20 @@ import { escapeForRegex } from "better-tailwindcss:utils/escape.js";
 import { lintClasses } from "better-tailwindcss:utils/lint.js";
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
-import { isConcatenatedLeft, isConcatenatedRight, splitClasses } from "better-tailwindcss:utils/utils.js";
+import {
+  isClassIgnored,
+  isConcatenatedLeft,
+  isConcatenatedRight,
+  splitClasses
+} from "better-tailwindcss:utils/utils.js";
 
 import type { Literal } from "better-tailwindcss:types/ast.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
 import type { AsyncContext } from "better-tailwindcss:utils/context.js";
 
+
+// arbitrary property that is valid in every configuration, used to check if variants are known
+const VARIANT_PROBE = "[color:red]";
 
 export const noUnknownClasses = createRule({
   autofix: false,
@@ -60,9 +68,10 @@ export const noUnknownClasses = createRule({
 function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]) {
 
   const { ignore } = ctx.options;
+  const ignoredClassRegexes = ignore.map(ignoredClass => getCachedRegex(ignoredClass));
 
   const asyncCtx = async(ctx);
-  const { prefix, suffix } = getPrefix(asyncCtx);
+  const { prefix, separator, suffix } = getPrefix(asyncCtx);
 
   const ignoredGroups = getCachedRegex(`^${escapeForRegex(`${prefix}${suffix}`)}group(?:\\/(\\S*))?$`);
   const ignoredPeers = getCachedRegex(`^${escapeForRegex(`${prefix}${suffix}`)}peer(?:\\/(\\S*))?$`);
@@ -95,10 +104,10 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
       }
 
       if(
-        ignore.some(ignoredClass => getCachedRegex(ignoredClass).test(className)) ||
         customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
         ignoredGroups.test(className) ||
-        ignoredPeers.test(className)
+        ignoredPeers.test(className) ||
+        isClassIgnored(ctx, ignoredClassRegexes, className, { prefix, separator }, prefixedVariants => areVariantsKnown(asyncCtx, prefixedVariants))
       ){
         return;
       }
@@ -113,6 +122,10 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
 
     });
   }
+}
+
+function areVariantsKnown(ctx: AsyncContext, prefixedVariants: string): boolean {
+  return getUnknownClasses(ctx, [`${prefixedVariants}${VARIANT_PROBE}`]).unknownClasses.length === 0;
 }
 
 function getCustomComponentClassRegexes(ctx: Context<typeof noUnknownClasses>, asyncCtx: AsyncContext): RegExp[] | undefined {

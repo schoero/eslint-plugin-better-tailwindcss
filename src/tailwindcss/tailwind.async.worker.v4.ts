@@ -6,7 +6,7 @@ import { getConflictingClasses } from "./conflicting-classes.async.v4.js";
 import { createTailwindContext } from "./context.async.v4.js";
 import { getCustomComponentClasses } from "./custom-component-classes.async.v4.js";
 import { getDissectedClasses } from "./dissect-classes.async.v4.js";
-import { getPrefix, getSuffix } from "./prefix.async.v4.js";
+import { getPrefix, getSeparator, getSuffix } from "./prefix.async.v4.js";
 import { getUnknownClasses } from "./unknown-classes.async.v4.js";
 import { getVariantOrder } from "./variant-order.async.v4.js";
 
@@ -47,8 +47,9 @@ const handlers: OperationHandlers = {
     const tailwindContext = await createTailwindContext(ctx);
     const prefix = getPrefix(tailwindContext);
     const suffix = getSuffix(tailwindContext);
+    const separator = getSeparator(tailwindContext);
 
-    return { prefix, suffix, warnings: ctx.warnings };
+    return { prefix, separator, suffix, warnings: ctx.warnings };
   },
   getUnknownClasses: async (ctx, classes) => {
     const tailwindContext = await createTailwindContext(ctx);

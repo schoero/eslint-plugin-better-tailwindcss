@@ -4,7 +4,6 @@ import {
   createGetCustomComponentClasses,
   getCustomComponentClasses
 } from "better-tailwindcss:tailwindcss/custom-component-classes.js";
-import { createGetDissectedClasses, getDissectedClasses } from "better-tailwindcss:tailwindcss/dissect-classes.js";
 import { createGetPrefix, getPrefix } from "better-tailwindcss:tailwindcss/prefix.js";
 import { createGetUnknownClasses, getUnknownClasses } from "better-tailwindcss:tailwindcss/unknown-classes.js";
 import { async } from "better-tailwindcss:utils/context.js";
@@ -12,8 +11,12 @@ import { escapeForRegex } from "better-tailwindcss:utils/escape.js";
 import { lintClasses } from "better-tailwindcss:utils/lint.js";
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
-import { segment } from "better-tailwindcss:utils/segment.js";
-import { isConcatenatedLeft, isConcatenatedRight, splitClasses } from "better-tailwindcss:utils/utils.js";
+import {
+  isConcatenatedLeft,
+  isConcatenatedRight,
+  splitClasses,
+  splitVariants
+} from "better-tailwindcss:utils/utils.js";
 
 import type { Literal } from "better-tailwindcss:types/ast.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -50,7 +53,6 @@ export const noUnknownClasses = createRule({
   initialize: ctx => {
     const { detectComponentClasses } = ctx.options;
 
-    createGetDissectedClasses(ctx);
     createGetPrefix(ctx);
     createGetUnknownClasses(ctx);
 
@@ -66,9 +68,10 @@ export const noUnknownClasses = createRule({
 function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]) {
 
   const { ignore } = ctx.options;
+  const ignoredClassRegexes = ignore.map(ignoredClass => getCachedRegex(ignoredClass));
 
   const asyncCtx = async(ctx);
-  const { prefix, suffix } = getPrefix(asyncCtx);
+  const { prefix, separator, suffix } = getPrefix(asyncCtx);
 
   const ignoredGroups = getCachedRegex(`^${escapeForRegex(`${prefix}${suffix}`)}group(?:\\/(\\S*))?$`);
   const ignoredPeers = getCachedRegex(`^${escapeForRegex(`${prefix}${suffix}`)}peer(?:\\/(\\S*))?$`);
@@ -83,10 +86,6 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
     if(unknownClasses.length === 0){
       continue;
     }
-
-    const dissectedClasses = ignore.length > 0
-      ? getDissectedClasses(asyncCtx, unknownClasses).dissectedClasses
-      : undefined;
 
     lintClasses(ctx, literal, (className, classIndex) => {
 
@@ -105,11 +104,10 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
       }
 
       if(
-        ignore.some(ignoredClass => getCachedRegex(ignoredClass).test(className)) ||
-        isIgnoredWithKnownVariants(asyncCtx, ignore, className, dissectedClasses?.[className]?.separator) ||
-        customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
         ignoredGroups.test(className) ||
-        ignoredPeers.test(className)
+        ignoredPeers.test(className) ||
+        customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
+        isIgnored(asyncCtx, ignoredClassRegexes, className, separator)
       ){
         return;
       }
@@ -126,14 +124,18 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
   }
 }
 
-function isIgnoredWithKnownVariants(ctx: AsyncContext, ignore: string[], className: string, separator: string = ":"): boolean {
-  const utility = segment(className, separator).at(-1) ?? "";
-  const variants = className.slice(0, className.length - utility.length);
+function isIgnored(ctx: AsyncContext, ignoredClassRegexes: RegExp[], className: string, separator: string): boolean {
+  if(ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className))){
+    return true;
+  }
 
-  if(variants.length === 0 || !ignore.some(ignoredClass => getCachedRegex(ignoredClass).test(utility))){
+  const { utility, variants } = splitVariants(className, separator);
+
+  if(variants.length === 0 || !ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(utility))){
     return false;
   }
 
+  // unlike the other rules, a match on the utility alone is not enough, typos in the variants must still be reported
   return getUnknownClasses(ctx, [`${variants}${VARIANT_PROBE}`]).unknownClasses.length === 0;
 }
 

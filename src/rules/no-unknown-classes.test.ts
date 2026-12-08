@@ -314,6 +314,29 @@ describe(noUnknownClasses.name, () => {
     lint(
       noUnknownClasses,
       {
+        invalid: [
+          {
+            angular: `<img class="unknown_ignored-unknown" />`,
+            html: `<img class="unknown_ignored-unknown" />`,
+            jsx: `() => <img class="unknown_ignored-unknown" />`,
+            svelte: `<img class="unknown_ignored-unknown" />`,
+            vue: `<template><img class="unknown_ignored-unknown" /></template>`,
+
+            errors: 1,
+            files: {
+              "tailwind.config.separator.js": ts`
+                export default {
+                  prefix: 'tw-',
+                  separator: '_',
+                };
+              `
+            },
+            options: [{
+              ignore: ["^ignored-.*$"],
+              tailwindConfig: "./tailwind.config.separator.js"
+            }]
+          }
+        ],
         valid: [
           {
             angular: `<img class="hover_ignored-unknown dark_lg_ignored-unknown" />`,
@@ -344,6 +367,26 @@ describe(noUnknownClasses.name, () => {
     lint(
       noUnknownClasses,
       {
+        invalid: [
+          {
+            angular: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
+            html: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
+            jsx: `() => <img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
+            svelte: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
+            vue: `<template><img class="tw:unknown:ignored-unknown hover:ignored-unknown" /></template>`,
+
+            errors: 2,
+            files: {
+              "tailwind.css": css`
+                @import "tailwindcss" prefix(tw);
+              `
+            },
+            options: [{
+              entryPoint: "./tailwind.css",
+              ignore: ["^ignored-.*$"]
+            }]
+          }
+        ],
         valid: [
           {
             angular: `<img class="tw:ignored-unknown tw:hover:ignored-unknown" />`,

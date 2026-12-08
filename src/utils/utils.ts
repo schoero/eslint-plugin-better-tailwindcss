@@ -1,4 +1,5 @@
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
+import { segment } from "better-tailwindcss:utils/segment.js";
 
 import type { MessageStyleOption } from "better-tailwindcss:options/schemas/common.js";
 import type { BracesMeta, Indentation, Literal, QuoteMeta } from "better-tailwindcss:types/ast.js";
@@ -229,6 +230,23 @@ export function matchesName(pattern: string, name: string | undefined): boolean 
 
   const match = getCachedRegex(pattern).exec(name);
   return !!match && match[0] === name;
+}
+
+export function splitVariants(className: string, separator: string): { utility: string; variants: string; } {
+  const utility = segment(className, separator).at(-1) ?? "";
+  const variants = className.slice(0, className.length - utility.length);
+
+  return { utility, variants };
+}
+
+export function isClassIgnored(ignoredClassRegexes: RegExp[], className: string, separator: string): boolean {
+  if(ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className))){
+    return true;
+  }
+
+  const { utility, variants } = splitVariants(className, separator);
+
+  return variants.length > 0 && ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(utility));
 }
 
 export function replacePlaceholders(template: string, match: RegExpMatchArray | string[]): string {

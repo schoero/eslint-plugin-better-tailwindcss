@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matchesName } from "better-tailwindcss:utils/utils.js";
+import { isClassIgnored, matchesName, splitVariants } from "better-tailwindcss:utils/utils.js";
 
 import { escapeForRegex } from "../async-utils/escape";
 
@@ -31,4 +31,37 @@ describe("escapeForRegex", () => {
     expect(escapeForRegex("a+b*c")).toBe("a\\+b\\*c");
     expect(escapeForRegex("class$")).toBe("class\\$");
   });
+});
+
+describe("splitVariants", () => {
+
+  it("should split variants from the utility", () => {
+    expect(splitVariants("my-class", ":")).toStrictEqual({ utility: "my-class", variants: "" });
+    expect(splitVariants("hover:lg:my-class", ":")).toStrictEqual({ utility: "my-class", variants: "hover:lg:" });
+    expect(splitVariants("hover_my-class", "_")).toStrictEqual({ utility: "my-class", variants: "hover_" });
+  });
+
+  it("should not split inside of arbitrary values", () => {
+    expect(splitVariants("[&:hover]:[color:red]", ":")).toStrictEqual({ utility: "[color:red]", variants: "[&:hover]:" });
+  });
+
+});
+
+describe("isClassIgnored", () => {
+
+  it("should match the full class name", () => {
+    expect(isClassIgnored([/^hover:my-class$/], "hover:my-class", ":")).toBe(true);
+  });
+
+  it("should match the class name without its variants", () => {
+    expect(isClassIgnored([/^my-class$/], "my-class", ":")).toBe(true);
+    expect(isClassIgnored([/^my-class$/], "hover:my-class", ":")).toBe(true);
+    expect(isClassIgnored([/^my-class$/], "hover_my-class", "_")).toBe(true);
+  });
+
+  it("should not match other classes", () => {
+    expect(isClassIgnored([/^my-class$/], "hover:other-class", ":")).toBe(false);
+    expect(isClassIgnored([], "my-class", ":")).toBe(false);
+  });
+
 });

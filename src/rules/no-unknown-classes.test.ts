@@ -399,11 +399,58 @@ describe(noUnknownClasses.name, () => {
       {
         invalid: [
           {
-            angular: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
-            html: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
-            jsx: `() => <img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
-            svelte: `<img class="tw:unknown:ignored-unknown hover:ignored-unknown" />`,
-            vue: `<template><img class="tw:unknown:ignored-unknown hover:ignored-unknown" /></template>`,
+            angular: `<img class="tw:unknown:ignored-unknown tw:tw:ignored-unknown hover:ignored-unknown" />`,
+            html: `<img class="tw:unknown:ignored-unknown tw:tw:ignored-unknown hover:ignored-unknown" />`,
+            jsx: `() => <img class="tw:unknown:ignored-unknown tw:tw:ignored-unknown hover:ignored-unknown" />`,
+            svelte: `<img class="tw:unknown:ignored-unknown tw:tw:ignored-unknown hover:ignored-unknown" />`,
+            vue: `<template><img class="tw:unknown:ignored-unknown tw:tw:ignored-unknown hover:ignored-unknown" /></template>`,
+
+            errors: 3,
+            files: {
+              "tailwind.css": css`
+                @import "tailwindcss" prefix(tw);
+              `
+            },
+            options: [{
+              entryPoint: "./tailwind.css",
+              ignore: ["^(?:tw:)?ignored-.*$"]
+            }]
+          }
+        ],
+        valid: [
+          {
+            angular: `<img class="tw:ignored-unknown tw:hover:ignored-unknown tw:dark:lg:ignored-unknown" />`,
+            html: `<img class="tw:ignored-unknown tw:hover:ignored-unknown tw:dark:lg:ignored-unknown" />`,
+            jsx: `() => <img class="tw:ignored-unknown tw:hover:ignored-unknown tw:dark:lg:ignored-unknown" />`,
+            svelte: `<img class="tw:ignored-unknown tw:hover:ignored-unknown tw:dark:lg:ignored-unknown" />`,
+            vue: `<template><img class="tw:ignored-unknown tw:hover:ignored-unknown tw:dark:lg:ignored-unknown" /></template>`,
+
+            files: {
+              "tailwind.css": css`
+                @import "tailwindcss" prefix(tw);
+              `
+            },
+            options: [{
+              entryPoint: "./tailwind.css",
+              ignore: ["^tw:ignored-.*$"]
+            }]
+          }
+        ]
+      }
+    );
+  });
+
+  it.runIf(getTailwindCSSVersion().major >= 4)("should not treat the prefix as a variant when matching whitelisted classes in tailwind >= 4", () => {
+    lint(
+      noUnknownClasses,
+      {
+        invalid: [
+          {
+            angular: `<img class="not-tailwind tw:unknown tw:hover:unknown" />`,
+            html: `<img class="not-tailwind tw:unknown tw:hover:unknown" />`,
+            jsx: `() => <img class="not-tailwind tw:unknown tw:hover:unknown" />`,
+            svelte: `<img class="not-tailwind tw:unknown tw:hover:unknown" />`,
+            vue: `<template><img class="not-tailwind tw:unknown tw:hover:unknown" /></template>`,
 
             errors: 2,
             files: {
@@ -413,11 +460,9 @@ describe(noUnknownClasses.name, () => {
             },
             options: [{
               entryPoint: "./tailwind.css",
-              ignore: ["^ignored-.*$"]
+              ignore: ["^(?!tw:)"]
             }]
-          }
-        ],
-        valid: [
+          },
           {
             angular: `<img class="tw:ignored-unknown tw:hover:ignored-unknown" />`,
             html: `<img class="tw:ignored-unknown tw:hover:ignored-unknown" />`,
@@ -425,6 +470,7 @@ describe(noUnknownClasses.name, () => {
             svelte: `<img class="tw:ignored-unknown tw:hover:ignored-unknown" />`,
             vue: `<template><img class="tw:ignored-unknown tw:hover:ignored-unknown" /></template>`,
 
+            errors: 2,
             files: {
               "tailwind.css": css`
                 @import "tailwindcss" prefix(tw);

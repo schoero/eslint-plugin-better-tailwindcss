@@ -170,7 +170,7 @@ function lintLiterals(ctx: Context<typeof enforceLogicalProperties>, literals: L
 
       const dissectedClass = dissectedClasses[className];
 
-      if(isClassIgnored(ignoredClassRegexes, className, dissectedClass.separator)){
+      if(isClassIgnored(ctx, ignoredClassRegexes, className, dissectedClass)){
         return;
       }
 

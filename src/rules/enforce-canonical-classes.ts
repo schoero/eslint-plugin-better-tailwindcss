@@ -80,7 +80,7 @@ function lintLiterals(ctx: Context<typeof enforceCanonicalClasses>, literals: Li
     const classes = splitClasses(literal.content);
     const uniqueClasses = deduplicateClasses(classes);
 
-    const filteredUniqueClasses = uniqueClasses.filter(className => !isClassIgnored(ignoredClassRegexes, className, separator));
+    const filteredUniqueClasses = uniqueClasses.filter(className => !isClassIgnored(ctx, ignoredClassRegexes, className, { prefix, separator }));
 
     if(filteredUniqueClasses.length === 0){
       continue;

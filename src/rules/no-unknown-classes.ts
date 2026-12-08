@@ -107,7 +107,7 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
         customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
         ignoredGroups.test(className) ||
         ignoredPeers.test(className) ||
-        isClassIgnored(ignoredClassRegexes, className, separator, variants => areVariantsKnown(asyncCtx, variants))
+        isClassIgnored(ctx, ignoredClassRegexes, className, { prefix, separator }, prefixedVariants => areVariantsKnown(asyncCtx, prefixedVariants))
       ){
         return;
       }
@@ -124,8 +124,8 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
   }
 }
 
-function areVariantsKnown(ctx: AsyncContext, variants: string): boolean {
-  return getUnknownClasses(ctx, [`${variants}${VARIANT_PROBE}`]).unknownClasses.length === 0;
+function areVariantsKnown(ctx: AsyncContext, prefixedVariants: string): boolean {
+  return getUnknownClasses(ctx, [`${prefixedVariants}${VARIANT_PROBE}`]).unknownClasses.length === 0;
 }
 
 function getCustomComponentClassRegexes(ctx: Context<typeof noUnknownClasses>, asyncCtx: AsyncContext): RegExp[] | undefined {

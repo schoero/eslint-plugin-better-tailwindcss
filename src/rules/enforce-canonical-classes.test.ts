@@ -604,6 +604,39 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceCanonicalClasses.name,
     });
   });
 
+  it("should not treat the prefix as a variant when ignoring classes", () => {
+    lint(
+      enforceCanonicalClasses,
+      {
+        invalid: [
+          {
+            angular: `<img class="tw:hover:[color:red]/100 tw:hover:[color:blue]/100" />`,
+            angularOutput: `<img class="tw:hover:[color:red]/100 tw:hover:text-[blue]" />`,
+            html: `<img class="tw:hover:[color:red]/100 tw:hover:[color:blue]/100" />`,
+            htmlOutput: `<img class="tw:hover:[color:red]/100 tw:hover:text-[blue]" />`,
+            jsx: `() => <img class="tw:hover:[color:red]/100 tw:hover:[color:blue]/100" />`,
+            jsxOutput: `() => <img class="tw:hover:[color:red]/100 tw:hover:text-[blue]" />`,
+            svelte: `<img class="tw:hover:[color:red]/100 tw:hover:[color:blue]/100" />`,
+            svelteOutput: `<img class="tw:hover:[color:red]/100 tw:hover:text-[blue]" />`,
+            vue: `<template><img class="tw:hover:[color:red]/100 tw:hover:[color:blue]/100" /></template>`,
+            vueOutput: `<template><img class="tw:hover:[color:red]/100 tw:hover:text-[blue]" /></template>`,
+
+            errors: 1,
+            files: {
+              "tailwind.css": css`
+                @import "tailwindcss" prefix(tw);
+              `
+            },
+            options: [{
+              entryPoint: "./tailwind.css",
+              ignore: ["^tw:\\[color:red\\]/100$"]
+            }]
+          }
+        ]
+      }
+    );
+  });
+
   // #304
   it("should not remove unrelated classes when simplifying", { timeout: 30_000 }, () => {
     lint(enforceCanonicalClasses, {

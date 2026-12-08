@@ -14,7 +14,7 @@ import { async } from "better-tailwindcss:utils/context.js";
 import { lintClasses } from "better-tailwindcss:utils/lint.js";
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
-import { deduplicateClasses, splitClasses } from "better-tailwindcss:utils/utils.js";
+import { deduplicateClasses, isClassIgnored, splitClasses } from "better-tailwindcss:utils/utils.js";
 
 import type { Literal } from "better-tailwindcss:types/ast.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -73,14 +73,14 @@ function lintLiterals(ctx: Context<typeof enforceCanonicalClasses>, literals: Li
 
   const asyncCtx = async(ctx);
 
-  const { prefix, suffix } = getPrefix(asyncCtx);
+  const { prefix, separator, suffix } = getPrefix(asyncCtx);
 
   for(const literal of literals){
 
     const classes = splitClasses(literal.content);
     const uniqueClasses = deduplicateClasses(classes);
 
-    const filteredUniqueClasses = uniqueClasses.filter(className => !ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className)));
+    const filteredUniqueClasses = uniqueClasses.filter(className => !isClassIgnored(ignoredClassRegexes, className, separator));
 
     if(filteredUniqueClasses.length === 0){
       continue;

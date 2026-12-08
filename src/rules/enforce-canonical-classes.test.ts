@@ -568,6 +568,42 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceCanonicalClasses.name,
     });
   });
 
+  it("should be possible to ignore classes that are used with variants", () => {
+    lint(enforceCanonicalClasses, {
+      invalid: [
+        {
+          angular: `<img class="hover:[color:red]/100 md:hover:[color:blue]/100" />`,
+          angularOutput: `<img class="hover:[color:red]/100 md:hover:text-[blue]" />`,
+          html: `<img class="hover:[color:red]/100 md:hover:[color:blue]/100" />`,
+          htmlOutput: `<img class="hover:[color:red]/100 md:hover:text-[blue]" />`,
+          jsx: `() => <img class="hover:[color:red]/100 md:hover:[color:blue]/100" />`,
+          jsxOutput: `() => <img class="hover:[color:red]/100 md:hover:text-[blue]" />`,
+          svelte: `<img class="hover:[color:red]/100 md:hover:[color:blue]/100" />`,
+          svelteOutput: `<img class="hover:[color:red]/100 md:hover:text-[blue]" />`,
+          vue: `<template><img class="hover:[color:red]/100 md:hover:[color:blue]/100" /></template>`,
+          vueOutput: `<template><img class="hover:[color:red]/100 md:hover:text-[blue]" /></template>`,
+
+          errors: [{
+            message: values(enforceCanonicalClasses.messages!.single, {
+              canonicalClass: "md:hover:text-[blue]",
+              className: "md:hover:[color:blue]/100"
+            })
+          }],
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css",
+            ignore: ["^\\[color:red\\]/100$"]
+          }]
+        }
+      ]
+    });
+  });
+
   // #304
   it("should not remove unrelated classes when simplifying", { timeout: 30_000 }, () => {
     lint(enforceCanonicalClasses, {

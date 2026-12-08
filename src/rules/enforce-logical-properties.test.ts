@@ -427,6 +427,47 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceLogicalProperties.name
     );
   });
 
+  it("should ignore configured classes that are used with variants", () => {
+    lint(
+      enforceLogicalProperties,
+      {
+        invalid: [
+          {
+            angular: `<img class="md:pl-4 hover:md:pr-4" />`,
+            angularOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            html: `<img class="md:pl-4 hover:md:pr-4" />`,
+            htmlOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            jsx: `() => <img class="md:pl-4 hover:md:pr-4" />`,
+            jsxOutput: `() => <img class="md:ps-4 hover:md:pr-4" />`,
+            svelte: `<img class="md:pl-4 hover:md:pr-4" />`,
+            svelteOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            vue: `<template><img class="md:pl-4 hover:md:pr-4" /></template>`,
+            vueOutput: `<template><img class="md:ps-4 hover:md:pr-4" /></template>`,
+
+            errors: 1,
+
+            options: [{
+              ignore: ["^pr-4$"]
+            }]
+          }
+        ],
+        valid: [
+          {
+            angular: `<img class="md:pl-4 hover:md:pr-4" />`,
+            html: `<img class="md:pl-4 hover:md:pr-4" />`,
+            jsx: `() => <img class="md:pl-4 hover:md:pr-4" />`,
+            svelte: `<img class="md:pl-4 hover:md:pr-4" />`,
+            vue: `<template><img class="md:pl-4 hover:md:pr-4" /></template>`,
+
+            options: [{
+              ignore: ["^pl-4$", "^pr-4$"]
+            }]
+          }
+        ]
+      }
+    );
+  });
+
   it.each(testCases)(`should report "%s"`, (input, output) => {
     lint(
       enforceLogicalProperties,

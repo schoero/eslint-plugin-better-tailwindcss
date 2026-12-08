@@ -66,6 +66,8 @@ List of regex patterns for classes that should not report logical property sugge
 
 This can be useful for classes that intentionally use physical directions.
 
+The patterns are also tested against the class name without its variants, so `^pl-4$` also ignores `md:pl-4` and `hover:pl-4`.
+
 **Type**: `string[]`  
 **Default**: `[]`
 

@@ -1,5 +1,33 @@
 # Changelog
 
+## v4.12.0
+
+[compare changes](https://github.com/schoero/eslint-plugin-better-tailwindcss/compare/v4.11.0...v4.12.0)
+
+### Features
+
+- **no-unknown-classes:** Ignore classes with variants ([#441](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/441))
+
+### Fixes
+
+- Keep trailing whitespace before an empty concatenated string ([#435](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/435))
+- **enforce-logical-properties:** Skip inline classes under rtl ([#440](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/440))
+- Prevent the exported `Settings` type from being excessively deep ([#445](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/445))
+- **angular:** Don't treat the value of `[class.*]` bindings as classes ([#447](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/447))
+- **angular:** Don't lint strings nested in the left side of `&&` ([#448](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/448))
+
+### Refactors
+
+- Use enhanced-resolve's built-in tsconfig paths support ([#437](https://github.com/schoero/eslint-plugin-better-tailwindcss/pull/437))
+
+### ❤️ Contributors
+
+- Thilina Rathnayaka ([@itsthilinar](https://github.com/itsthilinar))
+- Surkov Sergei ([@SynTronic](https://github.com/SynTronic))
+- Mittal Singh ([@Mittalnew](https://github.com/Mittalnew))
+- Anubhav Lal ([@anubhavlal07](https://github.com/anubhavlal07))
+- Abraham Guo ([@abrahamguo](https://github.com/abrahamguo))
+
 ## v4.11.0
 
 [compare changes](https://github.com/schoero/eslint-plugin-better-tailwindcss/compare/v4.10.0...v4.11.0)

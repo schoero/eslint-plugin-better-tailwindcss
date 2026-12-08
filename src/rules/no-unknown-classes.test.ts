@@ -363,6 +363,36 @@ describe(noUnknownClasses.name, () => {
     );
   });
 
+  it.runIf(getTailwindCSSVersion().major <= 3)("should be possible to use variants on whitelisted classes with a separator of multiple characters in tailwind <= 3", () => {
+    lint(
+      noUnknownClasses,
+      {
+        valid: [
+          {
+            angular: `<img class="hover__ignored-unknown dark__lg__tw-ignored-unknown" />`,
+            html: `<img class="hover__ignored-unknown dark__lg__tw-ignored-unknown" />`,
+            jsx: `() => <img class="hover__ignored-unknown dark__lg__tw-ignored-unknown" />`,
+            svelte: `<img class="hover__ignored-unknown dark__lg__tw-ignored-unknown" />`,
+            vue: `<template><img class="hover__ignored-unknown dark__lg__tw-ignored-unknown" /></template>`,
+
+            files: {
+              "tailwind.config.separator.js": ts`
+                export default {
+                  prefix: 'tw-',
+                  separator: '__',
+                };
+              `
+            },
+            options: [{
+              ignore: ["^(?:tw-)?ignored-.*$"],
+              tailwindConfig: "./tailwind.config.separator.js"
+            }]
+          }
+        ]
+      }
+    );
+  });
+
   it.runIf(getTailwindCSSVersion().major >= 4)("should be possible to use variants on whitelisted classes with a prefix in tailwind >= 4", () => {
     lint(
       noUnknownClasses,

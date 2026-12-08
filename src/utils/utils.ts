@@ -232,21 +232,30 @@ export function matchesName(pattern: string, name: string | undefined): boolean 
   return !!match && match[0] === name;
 }
 
-export function splitVariants(className: string, separator: string): { utility: string; variants: string; } {
-  const utility = segment(className, separator).at(-1) ?? "";
-  const variants = className.slice(0, className.length - utility.length);
+export function isClassIgnored(
+  ignoredClassRegexes: RegExp[],
+  className: string,
+  separator: string,
+  areVariantsKnown: (variants: string) => boolean = () => true
+): boolean {
+  if(ignoredClassRegexes.length === 0){
+    return false;
+  }
 
-  return { utility, variants };
-}
+  const isMatching = (name: string) => ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(name));
 
-export function isClassIgnored(ignoredClassRegexes: RegExp[], className: string, separator: string): boolean {
-  if(ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className))){
+  if(isMatching(className)){
     return true;
   }
 
-  const { utility, variants } = splitVariants(className, separator);
+  const utility = segment(className, separator).at(-1) ?? "";
+  const variants = className.slice(0, className.length - utility.length);
 
-  return variants.length > 0 && ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(utility));
+  if(variants === ""){
+    return false;
+  }
+
+  return isMatching(utility) && areVariantsKnown(variants);
 }
 
 export function replacePlaceholders(template: string, match: RegExpMatchArray | string[]): string {

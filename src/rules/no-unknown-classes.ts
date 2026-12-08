@@ -12,10 +12,10 @@ import { lintClasses } from "better-tailwindcss:utils/lint.js";
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
 import {
+  isClassIgnored,
   isConcatenatedLeft,
   isConcatenatedRight,
-  splitClasses,
-  splitVariants
+  splitClasses
 } from "better-tailwindcss:utils/utils.js";
 
 import type { Literal } from "better-tailwindcss:types/ast.js";
@@ -104,10 +104,10 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
       }
 
       if(
+        customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
         ignoredGroups.test(className) ||
         ignoredPeers.test(className) ||
-        customComponentClassRegexes?.some(customComponentClassesRegex => customComponentClassesRegex.test(className)) ||
-        isIgnored(asyncCtx, ignoredClassRegexes, className, separator)
+        isClassIgnored(ignoredClassRegexes, className, separator, variants => areVariantsKnown(asyncCtx, variants))
       ){
         return;
       }
@@ -124,18 +124,7 @@ function lintLiterals(ctx: Context<typeof noUnknownClasses>, literals: Literal[]
   }
 }
 
-function isIgnored(ctx: AsyncContext, ignoredClassRegexes: RegExp[], className: string, separator: string): boolean {
-  if(ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className))){
-    return true;
-  }
-
-  const { utility, variants } = splitVariants(className, separator);
-
-  if(variants.length === 0 || !ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(utility))){
-    return false;
-  }
-
-  // unlike the other rules, a match on the utility alone is not enough, typos in the variants must still be reported
+function areVariantsKnown(ctx: AsyncContext, variants: string): boolean {
   return getUnknownClasses(ctx, [`${variants}${VARIANT_PROBE}`]).unknownClasses.length === 0;
 }
 

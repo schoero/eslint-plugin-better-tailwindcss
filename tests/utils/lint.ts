@@ -122,7 +122,7 @@ export function lint<const Rule extends ESLintRule>(
 
     clearCache();
 
-    using _ = new TestDirectory(invalid.files);
+    using _ = new TestDirectory(invalid.files, { reuseDirectory: true });
 
     for(const [linterName, { RuleTester, syntaxes }] of Object.entries(LINTERS)){
       for(const [name, options] of Object.entries(syntaxes)){
@@ -152,7 +152,7 @@ export function lint<const Rule extends ESLintRule>(
 
     clearCache();
 
-    using _ = new TestDirectory(valid.files);
+    using _ = new TestDirectory(valid.files, { reuseDirectory: true });
 
     for(const [linterName, { RuleTester, syntaxes }] of Object.entries(LINTERS)){
       for(const [name, options] of Object.entries(syntaxes)){

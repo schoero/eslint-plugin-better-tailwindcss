@@ -164,11 +164,11 @@ function lintLiterals(ctx: Context<typeof enforceLogicalProperties>, literals: L
     const { unknownClasses } = getUnknownClasses(asyncCtx, possibleFixes);
 
     lintClasses(ctx, literal, className => {
-      const dissectedClass = dissectedClasses[className];
-
-      if(!dissectedClass){
+      if(!Object.hasOwn(dissectedClasses, className)){
         return;
       }
+
+      const dissectedClass = dissectedClasses[className];
 
       if(isClassIgnored(ignoredClassRegexes, className, dissectedClass.separator)){
         return;

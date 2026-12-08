@@ -11,9 +11,11 @@ import type { AsyncContext } from "better-tailwindcss:utils/context.js";
 
 export type Prefix = string;
 export type Suffix = string;
+export type Separator = string;
 
 export type GetPrefix = (ctx: AsyncContext) => {
   prefix: Prefix;
+  separator: Separator;
   suffix: Suffix;
   warnings: (Warning | undefined)[];
 };

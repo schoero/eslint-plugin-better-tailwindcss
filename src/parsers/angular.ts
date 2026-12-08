@@ -580,7 +580,7 @@ function isInsideLogicalExpressionLeft(ctx: Rule.RuleContext, ast: AST): boolean
     return true;
   }
 
-  return isInsideConditionalExpressionCondition(ctx, parent);
+  return isInsideLogicalExpressionLeft(ctx, parent);
 }
 
 type ConcatenationLeafNodes<Node> = {

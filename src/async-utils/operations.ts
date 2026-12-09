@@ -3,7 +3,7 @@ import type { ClassOrder } from "../tailwindcss/class-order.js";
 import type { ConflictingClasses } from "../tailwindcss/conflicting-classes.js";
 import type { CustomComponentClasses } from "../tailwindcss/custom-component-classes.js";
 import type { DissectedClasses } from "../tailwindcss/dissect-classes.js";
-import type { Prefix, Suffix } from "../tailwindcss/prefix.js";
+import type { Prefix, Separator, Suffix } from "../tailwindcss/prefix.js";
 import type { UnknownClass } from "../tailwindcss/unknown-classes.js";
 import type { VariantOrder } from "../tailwindcss/variant-order.js";
 import type { AsyncContext } from "../utils/context.js";
@@ -15,7 +15,7 @@ export interface Operations {
   getConflictingClasses: (ctx: AsyncContext, classes: string[]) => ConflictingClasses;
   getCustomComponentClasses: (ctx: AsyncContext) => CustomComponentClasses;
   getDissectedClasses: (ctx: AsyncContext, classes: string[]) => DissectedClasses;
-  getPrefix: (ctx: AsyncContext) => { prefix: Prefix; suffix: Suffix; };
+  getPrefix: (ctx: AsyncContext) => { prefix: Prefix; separator: Separator; suffix: Suffix; };
   getUnknownClasses: (ctx: AsyncContext, classes: string[]) => UnknownClass[];
   getVariantOrder: (ctx: AsyncContext, classes: string[]) => VariantOrder;
   releaseTailwindContext: (contextKey: string) => boolean;

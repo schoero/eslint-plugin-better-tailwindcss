@@ -441,7 +441,7 @@ describe("config path invalidation", () => {
   });
 
   it("should find tailwind when it is installed after it was not found", () => {
-    const directory = new TestDirectory({}, true);
+    const directory = new TestDirectory({}, { outsideProject: true });
     directories.push(directory);
 
     expect(getTailwindPackage(directory.directory)).toBeUndefined();

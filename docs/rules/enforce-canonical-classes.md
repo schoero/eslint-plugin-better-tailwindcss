@@ -65,6 +65,10 @@ List of List of regex patterns for classes that should not report a canonical su
 
 This can be useful for cases where a non-canonical class representation is intentional.
 
+The patterns are also tested against the class name without its variants, so `^bg-red-500/100$` also ignores `md:bg-red-500/100`.
+
+If you use a Tailwind CSS prefix, include it in the pattern. For example, with the prefix `tw`, `^tw:bg-red-500/100$` ignores `tw:bg-red-500/100` and `tw:md:bg-red-500/100`.
+
 **Type**: `string[]`  
 **Default**: `[]`
 

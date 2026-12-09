@@ -427,6 +427,80 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceLogicalProperties.name
     );
   });
 
+  it("should ignore configured classes that are used with variants", () => {
+    lint(
+      enforceLogicalProperties,
+      {
+        invalid: [
+          {
+            angular: `<img class="md:pl-4 hover:md:pr-4" />`,
+            angularOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            html: `<img class="md:pl-4 hover:md:pr-4" />`,
+            htmlOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            jsx: `() => <img class="md:pl-4 hover:md:pr-4" />`,
+            jsxOutput: `() => <img class="md:ps-4 hover:md:pr-4" />`,
+            svelte: `<img class="md:pl-4 hover:md:pr-4" />`,
+            svelteOutput: `<img class="md:ps-4 hover:md:pr-4" />`,
+            vue: `<template><img class="md:pl-4 hover:md:pr-4" /></template>`,
+            vueOutput: `<template><img class="md:ps-4 hover:md:pr-4" /></template>`,
+
+            errors: 1,
+
+            options: [{
+              ignore: ["^pr-4$"]
+            }]
+          }
+        ],
+        valid: [
+          {
+            angular: `<img class="md:pl-4 hover:md:pr-4" />`,
+            html: `<img class="md:pl-4 hover:md:pr-4" />`,
+            jsx: `() => <img class="md:pl-4 hover:md:pr-4" />`,
+            svelte: `<img class="md:pl-4 hover:md:pr-4" />`,
+            vue: `<template><img class="md:pl-4 hover:md:pr-4" /></template>`,
+
+            options: [{
+              ignore: ["^pl-4$", "^pr-4$"]
+            }]
+          }
+        ]
+      }
+    );
+  });
+
+  it("should not treat the prefix as a variant when ignoring classes", () => {
+    lint(
+      enforceLogicalProperties,
+      {
+        invalid: [
+          {
+            angular: `<img class="tw:md:pl-4 tw:md:pr-4" />`,
+            angularOutput: `<img class="tw:md:ps-4 tw:md:pr-4" />`,
+            html: `<img class="tw:md:pl-4 tw:md:pr-4" />`,
+            htmlOutput: `<img class="tw:md:ps-4 tw:md:pr-4" />`,
+            jsx: `() => <img class="tw:md:pl-4 tw:md:pr-4" />`,
+            jsxOutput: `() => <img class="tw:md:ps-4 tw:md:pr-4" />`,
+            svelte: `<img class="tw:md:pl-4 tw:md:pr-4" />`,
+            svelteOutput: `<img class="tw:md:ps-4 tw:md:pr-4" />`,
+            vue: `<template><img class="tw:md:pl-4 tw:md:pr-4" /></template>`,
+            vueOutput: `<template><img class="tw:md:ps-4 tw:md:pr-4" /></template>`,
+
+            errors: 1,
+            files: {
+              "tailwind.css": css`
+                @import "tailwindcss" prefix(tw);
+              `
+            },
+            options: [{
+              entryPoint: "./tailwind.css",
+              ignore: ["^tw:pr-4$"]
+            }]
+          }
+        ]
+      }
+    );
+  });
+
   it.each(testCases)(`should report "%s"`, (input, output) => {
     lint(
       enforceLogicalProperties,

@@ -30,6 +30,7 @@
     "verbatimModuleSyntax": true
   },
   "exclude": [
-    "tests/bench/shared/**"
+    "tests/bench/shared/**",
+    "tests/e2e/types/**/*.fixture.ts"
   ]
 }

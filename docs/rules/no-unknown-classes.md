@@ -9,6 +9,12 @@ Disallow unknown classes in Tailwind CSS class strings. Unknown classes are clas
 ### `ignore`
 
   List of List of regex patterns for classes that should not report an error.
+
+  The patterns are also tested against the class name without its variants, so `^my-class$` ignores `hover:my-class` and `lg:my-class` as well.
+
+  If you use a Tailwind CSS prefix and the class is written with it, include the prefix in the pattern. For example, use `^tw:my-class$` in Tailwind CSS 4 or `^tw-my-class$` in Tailwind CSS 3.
+
+  Unknown variants are still reported, unless the pattern already matches the full class name. For example, `^my-class$` still reports `unknown:my-class`, but the unanchored pattern `my-class` ignores it.
   
   **Type**: `string[]`  
   **Default**: `[]`

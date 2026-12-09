@@ -1,12 +1,12 @@
 import { segment } from "../async-utils/segment.js";
-import { getPrefix } from "./prefix.async.v4.js";
+import { getPrefix, getSeparator } from "./prefix.async.v4.js";
 
 import type { DissectedClass, DissectedClasses } from "./dissect-classes.js";
 
 
 export function getDissectedClasses(tailwindContext: any, classes: string[]): DissectedClasses {
   const prefix = getPrefix(tailwindContext);
-  const separator = ":";
+  const separator = getSeparator(tailwindContext);
 
   return classes.reduce<Record<string, DissectedClass>>((acc, className) => {
     const splitChunks = segment(className, separator);

@@ -7,7 +7,7 @@ import { async } from "better-tailwindcss:utils/context.js";
 import { lintClasses } from "better-tailwindcss:utils/lint.js";
 import { getCachedRegex } from "better-tailwindcss:utils/regex.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
-import { replacePlaceholders, splitClasses } from "better-tailwindcss:utils/utils.js";
+import { isClassIgnored, replacePlaceholders, splitClasses } from "better-tailwindcss:utils/utils.js";
 
 import type { Literal } from "better-tailwindcss:types/ast.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -164,13 +164,13 @@ function lintLiterals(ctx: Context<typeof enforceLogicalProperties>, literals: L
     const { unknownClasses } = getUnknownClasses(asyncCtx, possibleFixes);
 
     lintClasses(ctx, literal, className => {
-      if(ignoredClassRegexes.some(ignoredClassRegex => ignoredClassRegex.test(className))){
+      if(!Object.hasOwn(dissectedClasses, className)){
         return;
       }
 
       const dissectedClass = dissectedClasses[className];
 
-      if(!dissectedClass){
+      if(isClassIgnored(ctx, ignoredClassRegexes, className, dissectedClass)){
         return;
       }
 

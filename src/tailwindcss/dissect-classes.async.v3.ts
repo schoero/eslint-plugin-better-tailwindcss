@@ -1,5 +1,5 @@
 import { segment } from "../async-utils/segment.js";
-import { getPrefix } from "./prefix.async.v3.js";
+import { getPrefix, getSeparator } from "./prefix.async.v3.js";
 
 import type { AsyncContext } from "../utils/context.js";
 import type { DissectedClass, DissectedClasses } from "./dissect-classes.js";
@@ -8,7 +8,7 @@ import type { DissectedClass, DissectedClasses } from "./dissect-classes.js";
 export async function getDissectedClasses(ctx: AsyncContext, tailwindContext: any, classes: string[]): Promise<DissectedClasses> {
 
   const prefix = getPrefix(tailwindContext);
-  const separator = tailwindContext.tailwindConfig.separator ?? ":";
+  const separator = getSeparator(tailwindContext);
 
   return classes.reduce<Record<string, DissectedClass>>((acc, className) => {
     const splitChunks = segment(className, separator);

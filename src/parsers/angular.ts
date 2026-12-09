@@ -55,20 +55,23 @@ export function getLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: 
   const literals = selectors.reduce<Literal[]>((literals, selector) => {
     if(!matchesName(selector.name.toLowerCase(), name.toLowerCase())){ return literals; }
 
+    if(isBoundAttributeName(attribute)){
+      if(!selector.match || hasStringMatcher(selector.match)){
+        literals.push(...createLiteralsByAngularBoundAttributeName(ctx, attribute));
+      }
+      return literals;
+    }
+
     if(!selector.match){
       literals.push(...createLiteralsByAngularAttribute(ctx, attribute));
       return literals;
     }
 
-    if(isTextAttribute(attribute) && selector.match.some(matcher => matcher.type === MatcherType.String)){
+    if(isTextAttribute(attribute) && hasStringMatcher(selector.match)){
       literals.push(...createLiteralsByAngularTextAttribute(ctx, attribute));
     }
-    if(isBoundAttribute(attribute)){
-      if(isBoundAttributeName(attribute)){
-        literals.push(...getLiteralsByAngularMatchers(ctx, attribute, selector.match));
-      } else if(isASTWithSource(attribute.value)){
-        literals.push(...getLiteralsByAngularMatchers(ctx, attribute.value.ast, selector.match));
-      }
+    if(isBoundAttribute(attribute) && isASTWithSource(attribute.value)){
+      literals.push(...getLiteralsByAngularMatchers(ctx, attribute.value.ast, selector.match));
     }
 
     return literals;
@@ -77,6 +80,10 @@ export function getLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: 
   return literals
     .filter(deduplicateLiterals)
     .map(addAttribute(name));
+}
+
+function hasStringMatcher(matchers: SelectorMatcher[]): boolean {
+  return matchers.some(matcher => matcher.type === MatcherType.String);
 }
 
 function createLiteralsByAngularAst(ctx: Rule.RuleContext, ast: AST): Literal[] {
@@ -108,9 +115,6 @@ function createLiteralsByAngularAst(ctx: Rule.RuleContext, ast: AST): Literal[] 
     return createLiteralByAngularTemplateLiteralElement(ctx, ast);
   }
 
-  if(isBoundAttribute(ast) && isBoundAttributeName(ast)){
-    return createLiteralsByAngularBoundAttributeName(ctx, ast);
-  }
   return [];
 
 }
@@ -134,7 +138,7 @@ function createLiteralsByAngularAttribute(ctx: Rule.RuleContext, attribute: Tmpl
   return [];
 }
 
-function getLiteralsByAngularMatchers(ctx: Rule.RuleContext, ast: AST | TmplAstBoundAttribute, matchers: SelectorMatcher[]): Literal[] {
+function getLiteralsByAngularMatchers(ctx: Rule.RuleContext, ast: AST, matchers: SelectorMatcher[]): Literal[] {
   const matcherFunctions = getAngularMatcherFunctions(ctx, matchers);
 
   const matchingAstNodes = getLiteralNodesByMatchers<AST>(ctx, ast, matcherFunctions);
@@ -167,17 +171,14 @@ function getAngularMatcherFunctions(ctx: Rule.RuleContext, matchers: SelectorMat
             return MATCHER_RESULT.NO_MATCH;
           }
 
-          return isStringLike(ast) || isBoundAttributeName(ast);
+          return isStringLike(ast);
         });
         break;
       }
       case MatcherType.ObjectKey: {
         matcherFunctions.push(ast => {
 
-          if(isAST(ast) && (
-            isCallExpression(ast) ||
-            isBoundAttributeName(ast)
-          )){
+          if(isAST(ast) && isCallExpression(ast)){
             return MATCHER_RESULT.UNCROSSABLE_BOUNDARY;
           }
 
@@ -203,10 +204,7 @@ function getAngularMatcherFunctions(ctx: Rule.RuleContext, matchers: SelectorMat
       case MatcherType.ObjectValue: {
         matcherFunctions.push(ast => {
 
-          if(isAST(ast) && (
-            isCallExpression(ast) ||
-            isBoundAttributeName(ast)
-          )){
+          if(isAST(ast) && isCallExpression(ast)){
             return MATCHER_RESULT.UNCROSSABLE_BOUNDARY;
           }
 
@@ -582,7 +580,7 @@ function isInsideLogicalExpressionLeft(ctx: Rule.RuleContext, ast: AST): boolean
     return true;
   }
 
-  return isInsideConditionalExpressionCondition(ctx, parent);
+  return isInsideLogicalExpressionLeft(ctx, parent);
 }
 
 type ConcatenationLeafNodes<Node> = {
@@ -946,8 +944,15 @@ function findParent(ctx: Rule.RuleContext, astNode: AST): AST | undefined {
   return visitChildNode(ast);
 }
 
-function isBoundAttributeName(ast: AST | TmplAstBoundAttribute | TmplAstTextAttribute): boolean {
-  return isBoundAttribute(ast) && getAttributeName(ast)?.startsWith("[class.");
+/**
+ * A `[class.<name>]` binding toggles the single class `<name>`: the class is the attribute name, and the bound
+ * value is a condition. Its literals are the name alone, never strings found in the value.
+ *
+ * @param attribute The angular attribute to check.
+ * @returns Whether the attribute is a `[class.<name>]` binding.
+ */
+function isBoundAttributeName(attribute: TmplAstBoundAttribute | TmplAstTextAttribute): attribute is TmplAstBoundAttribute {
+  return isBoundAttribute(attribute) && getAttributeName(attribute).startsWith("[class.");
 }
 
 function isObjectValue(ast: AST): ast is LiteralPrimitive {

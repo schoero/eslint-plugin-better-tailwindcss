@@ -1,3 +1,4 @@
+// cspell:word nuxt
 import { describe, it } from "vitest";
 
 import { noUnknownClasses } from "better-tailwindcss:rules/no-unknown-classes.js";
@@ -1632,6 +1633,54 @@ describe(noUnknownClasses.name, () => {
         ]
       }
     );
+  });
+
+  it.runIf(getTailwindCSSVersion().major >= 4).each([
+    ["#build/ui.css", "./ui.css"],
+    ["#build/*", "./*"]
+  ])("should resolve package stylesheet imports using a nested tsconfig path %s", (alias, target) => {
+    lint(noUnknownClasses, {
+      valid: [
+        {
+          vue: `<template><div class="bg-accent bg-fallback" /></template>`,
+
+          files: {
+            ".nuxt/package.json": ts`
+              { "imports": { "#build/fallback.css": "./ui.css" } }
+            `,
+            ".nuxt/tsconfig.app.json": JSON.stringify({
+              compilerOptions: { paths: { [alias]: [target] } }
+            }),
+            ".nuxt/ui.css": css`@theme { --color-accent: gold; }`,
+            "node_modules/ui-package/colors.css": css`@theme { --color-fallback: blue; }`,
+            "node_modules/ui-package/default.css": css`@theme { --color-default: red; }`,
+            "node_modules/ui-package/fallback.css": css`@import "./colors.css";`,
+            "node_modules/ui-package/index.css": css`
+              @import "#build/ui.css";
+              @import "#build/fallback.css";
+            `,
+            "node_modules/ui-package/package.json": ts`
+              {
+                "name": "ui-package",
+                "style": "./index.css",
+                "imports": {
+                  "#build/ui.css": "./default.css",
+                  "#build/fallback.css": "./fallback.css"
+                }
+              }
+            `,
+            "tailwind.css": css`@import "ui-package";`,
+            "tsconfig.json": "{}"
+          },
+          settings: {
+            "better-tailwindcss": {
+              entryPoint: "./tailwind.css",
+              tsconfig: ".nuxt/tsconfig.app.json"
+            }
+          }
+        }
+      ]
+    });
   });
 
   it.runIf(getTailwindCSSVersion().major >= 4)("should support tsconfig paths when extending a package config through `exports` in tailwind >= 4", () => {

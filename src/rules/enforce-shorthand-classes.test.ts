@@ -43,6 +43,30 @@ describe(enforceShorthandClasses.name, () => {
     );
   });
 
+  it("should collapse classes of a variant when the classes of another variant differ", () => {
+    lint(
+      enforceShorthandClasses,
+      {
+        invalid: [
+          {
+            angular: `<img class="pt-1 pb-2 hover:pt-3 hover:pb-3" />`,
+            angularOutput: `<img class="pt-1 pb-2 hover:py-3 " />`,
+            html: `<img class="pt-1 pb-2 hover:pt-3 hover:pb-3" />`,
+            htmlOutput: `<img class="pt-1 pb-2 hover:py-3 " />`,
+            jsx: `() => <img class="pt-1 pb-2 hover:pt-3 hover:pb-3" />`,
+            jsxOutput: `() => <img class="pt-1 pb-2 hover:py-3 " />`,
+            svelte: `<img class="pt-1 pb-2 hover:pt-3 hover:pb-3" />`,
+            svelteOutput: `<img class="pt-1 pb-2 hover:py-3 " />`,
+            vue: `<template><img class="pt-1 pb-2 hover:pt-3 hover:pb-3" /></template>`,
+            vueOutput: `<template><img class="pt-1 pb-2 hover:py-3 " /></template>`,
+
+            errors: 2
+          }
+        ]
+      }
+    );
+  });
+
   it("should collapse multiple classes into their shorthand", () => {
     lint(
       enforceShorthandClasses,

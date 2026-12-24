@@ -43,6 +43,30 @@ describe(enforceShorthandClasses.name, () => {
     );
   });
 
+  it("should not combine axes when the class without an axis sets another property", () => {
+    lint(
+      enforceShorthandClasses,
+      {
+        valid: [
+          {
+            angular: `<img class="rotate-x-45 rotate-y-45" />`,
+            html: `<img class="rotate-x-45 rotate-y-45" />`,
+            jsx: `() => <img class="rotate-x-45 rotate-y-45" />`,
+            svelte: `<img class="rotate-x-45 rotate-y-45" />`,
+            vue: `<template><img class="rotate-x-45 rotate-y-45" /></template>`
+          },
+          {
+            angular: `<img class="divide-x-[3px] divide-y-[3px]" />`,
+            html: `<img class="divide-x-[3px] divide-y-[3px]" />`,
+            jsx: `() => <img class="divide-x-[3px] divide-y-[3px]" />`,
+            svelte: `<img class="divide-x-[3px] divide-y-[3px]" />`,
+            vue: `<template><img class="divide-x-[3px] divide-y-[3px]" /></template>`
+          }
+        ]
+      }
+    );
+  });
+
   it("should collapse multiple classes into their shorthand", () => {
     lint(
       enforceShorthandClasses,

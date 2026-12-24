@@ -91,9 +91,6 @@ export const shorthands = [
     [[/^inset-x-(.*)$/, /^inset-y-(.*)$/], ["inset-$1"]]
   ],
   [
-    [[/^divide-x-(.*)$/, /^divide-y-(.*)$/], ["divide-$1"]]
-  ],
-  [
     [[/^space-x-(.*)$/, /^space-y-(.*)$/], ["space-$1"]]
   ],
   [
@@ -101,9 +98,6 @@ export const shorthands = [
   ],
   [
     [[/^translate-x-(.*)$/, /^translate-y-(.*)$/], ["translate-$1"]]
-  ],
-  [
-    [[/^rotate-x-(.*)$/, /^rotate-y-(.*)$/], ["rotate-$1"]]
   ],
   [
     [[/^skew-x-(.*)$/, /^skew-y-(.*)$/], ["skew-$1"]]

@@ -85,6 +85,243 @@ describe(noUnnecessaryWhitespace.name, () => {
     });
   });
 
+  it("should keep one whitespace next to a dynamic value in concatenated strings", () => {
+    lint(noUnnecessaryWhitespace, {
+      invalid: [
+        {
+          angular: `<img [class]="'  a  ' + color" />`,
+          angularOutput: `<img [class]="'a ' + color" />`,
+          jsx: `() => <img class={"  a  " + color} />`,
+          jsxOutput: `() => <img class={"a " + color} />`,
+          svelte: `<img class={"  a  " + color} />`,
+          svelteOutput: `<img class={"a " + color} />`,
+          vue: `<template><img :class="'  a  ' + color" /></template>`,
+          vueOutput: `<template><img :class="'a ' + color" /></template>`,
+
+          errors: 2
+        },
+        {
+          angular: `<img [class]="color + '  a  '" />`,
+          angularOutput: `<img [class]="color + ' a'" />`,
+          jsx: `() => <img class={color + "  a  "} />`,
+          jsxOutput: `() => <img class={color + " a"} />`,
+          svelte: `<img class={color + "  a  "} />`,
+          svelteOutput: `<img class={color + " a"} />`,
+          vue: `<template><img :class="color + '  a  '" /></template>`,
+          vueOutput: `<template><img :class="color + ' a'" /></template>`,
+
+          errors: 2
+        },
+        {
+          angular: `<img [class]="color + '  ' + size" />`,
+          angularOutput: `<img [class]="color + ' ' + size" />`,
+          jsx: `() => <img class={color + "  " + size} />`,
+          jsxOutput: `() => <img class={color + " " + size} />`,
+          svelte: `<img class={color + "  " + size} />`,
+          svelteOutput: `<img class={color + " " + size} />`,
+          vue: `<template><img :class="color + '  ' + size" /></template>`,
+          vueOutput: `<template><img :class="color + ' ' + size" /></template>`,
+
+          errors: 1
+        },
+        {
+          angular: `<img [class]="color + (someVar ? '  a  ' : '  b  ')" />`,
+          angularOutput: `<img [class]="color + (someVar ? ' a' : ' b')" />`,
+          jsx: `() => <img class={color + (someVar ? "  a  " : "  b  ")} />`,
+          jsxOutput: `() => <img class={color + (someVar ? " a" : " b")} />`,
+          svelte: `<img class={color + (someVar ? "  a  " : "  b  ")} />`,
+          svelteOutput: `<img class={color + (someVar ? " a" : " b")} />`,
+          vue: `<template><img :class="color + (someVar ? '  a  ' : '  b  ')" /></template>`,
+          vueOutput: `<template><img :class="color + (someVar ? ' a' : ' b')" /></template>`,
+
+          errors: 4
+        }
+      ],
+      valid: [
+        {
+          angular: `<img [class]="'a ' + color" />`,
+          jsx: `() => <img class={"a " + color} />`,
+          svelte: `<img class={"a " + color} />`,
+          vue: `<template><img :class="'a ' + color" /></template>`
+        },
+        {
+          angular: `<img [class]="color + ' a'" />`,
+          jsx: `() => <img class={color + " a"} />`,
+          svelte: `<img class={color + " a"} />`,
+          vue: `<template><img :class="color + ' a'" /></template>`
+        },
+        {
+          angular: `<img [class]="'a ' + color + ' b'" />`,
+          jsx: `() => <img class={"a " + color + " b"} />`,
+          svelte: `<img class={"a " + color + " b"} />`,
+          vue: `<template><img :class="'a ' + color + ' b'" /></template>`
+        },
+        {
+          angular: `<img [class]="color + ' ' + size" />`,
+          jsx: `() => <img class={color + " " + size} />`,
+          svelte: `<img class={color + " " + size} />`,
+          vue: `<template><img :class="color + ' ' + size" /></template>`
+        },
+        {
+          angular: `<img [class]="'a ' + getClass()" />`,
+          jsx: `() => <img class={"a " + getClass()} />`,
+          svelte: `<img class={"a " + getClass()} />`,
+          vue: `<template><img :class="'a ' + getClass()" /></template>`
+        },
+        {
+          angular: `<img [class]="'a ' + (someVar ? color : size)" />`,
+          jsx: `() => <img class={"a " + (someVar ? color : size)} />`,
+          svelte: `<img class={"a " + (someVar ? color : size)} />`,
+          vue: `<template><img :class="'a ' + (someVar ? color : size)" /></template>`
+        },
+        {
+          angular: `<img [class]="color + (someVar && ' a')" />`,
+          jsx: `() => <img class={color + (someVar && " a")} />`,
+          svelte: `<img class={color + (someVar && " a")} />`,
+          vue: `<template><img :class="color + (someVar && ' a')" /></template>`
+        }
+      ]
+    });
+  });
+
+  it("should keep one whitespace next to a dynamic value in concatenated template literals", () => {
+    lint(noUnnecessaryWhitespace, {
+      invalid: [
+        {
+          angular: '<img [class]="`  a  ` + color" />',
+          angularOutput: '<img [class]="`a ` + color" />',
+          jsx: "() => <img class={`  a  ` + color} />",
+          jsxOutput: "() => <img class={`a ` + color} />",
+          svelte: "<img class={`  a  ` + color} />",
+          svelteOutput: "<img class={`a ` + color} />",
+          vue: '<template><img :class="`  a  ` + color" /></template>',
+          vueOutput: '<template><img :class="`a ` + color" /></template>',
+
+          errors: 2
+        },
+        {
+          angular: '<img [class]="color + `  a  `" />',
+          angularOutput: '<img [class]="color + ` a`" />',
+          jsx: "() => <img class={color + `  a  `} />",
+          jsxOutput: "() => <img class={color + ` a`} />",
+          svelte: "<img class={color + `  a  `} />",
+          svelteOutput: "<img class={color + ` a`} />",
+          vue: '<template><img :class="color + `  a  `" /></template>',
+          vueOutput: '<template><img :class="color + ` a`" /></template>',
+
+          errors: 2
+        },
+        {
+          angular: '<img [class]="`${color}  ` + size" />',
+          angularOutput: '<img [class]="`${color} ` + size" />',
+          jsx: "() => <img class={`${color}  ` + size} />",
+          jsxOutput: "() => <img class={`${color} ` + size} />",
+          svelte: "<img class={`${color}  ` + size} />",
+          svelteOutput: "<img class={`${color} ` + size} />",
+          vue: '<template><img :class="`${color}  ` + size" /></template>',
+          vueOutput: '<template><img :class="`${color} ` + size" /></template>',
+
+          errors: 1
+        },
+        {
+          angular: '<img [class]="color + `  ${size}`" />',
+          angularOutput: '<img [class]="color + ` ${size}`" />',
+          jsx: "() => <img class={color + `  ${size}`} />",
+          jsxOutput: "() => <img class={color + ` ${size}`} />",
+          svelte: "<img class={color + `  ${size}`} />",
+          svelteOutput: "<img class={color + ` ${size}`} />",
+          vue: '<template><img :class="color + `  ${size}`" /></template>',
+          vueOutput: '<template><img :class="color + ` ${size}`" /></template>',
+
+          errors: 1
+        }
+      ],
+      valid: [
+        {
+          angular: '<img [class]="`a ` + color" />',
+          jsx: "() => <img class={`a ` + color} />",
+          svelte: "<img class={`a ` + color} />",
+          vue: '<template><img :class="`a ` + color" /></template>'
+        },
+        {
+          angular: '<img [class]="color + ` a`" />',
+          jsx: "() => <img class={color + ` a`} />",
+          svelte: "<img class={color + ` a`} />",
+          vue: '<template><img :class="color + ` a`" /></template>'
+        },
+        {
+          angular: '<img [class]="`${color} ` + size" />',
+          jsx: "() => <img class={`${color} ` + size} />",
+          svelte: "<img class={`${color} ` + size} />",
+          vue: '<template><img :class="`${color} ` + size" /></template>'
+        },
+        {
+          angular: '<img [class]="color + ` ${size}`" />',
+          jsx: "() => <img class={color + ` ${size}`} />",
+          svelte: "<img class={color + ` ${size}`} />",
+          vue: '<template><img :class="color + ` ${size}`" /></template>'
+        }
+      ]
+    });
+  });
+
+  it("should keep one whitespace between adjacent interpolations", () => {
+    lint(noUnnecessaryWhitespace, {
+      invalid: [
+        {
+          angular: '<img [class]="`${color}${someVar ? `  a  ` : ``}`" />',
+          angularOutput: '<img [class]="`${color}${someVar ? ` a` : ``}`" />',
+          jsx: "() => <img class={`${color}${someVar ? `  a  ` : ``}`} />",
+          jsxOutput: "() => <img class={`${color}${someVar ? ` a` : ``}`} />",
+          svelte: "<img class={`${color}${someVar ? `  a  ` : ``}`} />",
+          svelteOutput: "<img class={`${color}${someVar ? ` a` : ``}`} />",
+          vue: '<template><img :class="`${color}${someVar ? `  a  ` : ``}`" /></template>',
+          vueOutput: '<template><img :class="`${color}${someVar ? ` a` : ``}`" /></template>',
+
+          errors: 2
+        },
+        {
+          angular: '<img [class]="`${someVar ? `  a  ` : ``}${color}`" />',
+          angularOutput: '<img [class]="`${someVar ? `a ` : ``}${color}`" />',
+          jsx: "() => <img class={`${someVar ? `  a  ` : ``}${color}`} />",
+          jsxOutput: "() => <img class={`${someVar ? `a ` : ``}${color}`} />",
+          svelte: "<img class={`${someVar ? `  a  ` : ``}${color}`} />",
+          svelteOutput: "<img class={`${someVar ? `a ` : ``}${color}`} />",
+          vue: '<template><img :class="`${someVar ? `  a  ` : ``}${color}`" /></template>',
+          vueOutput: '<template><img :class="`${someVar ? `a ` : ``}${color}`" /></template>',
+
+          errors: 2
+        }
+      ],
+      valid: [
+        {
+          angular: '<img [class]="`${color}${someVar ? ` a` : ``}`" />',
+          jsx: "() => <img class={`${color}${someVar ? ` a` : ``}`} />",
+          svelte: "<img class={`${color}${someVar ? ` a` : ``}`} />",
+          vue: '<template><img :class="`${color}${someVar ? ` a` : ``}`" /></template>'
+        },
+        {
+          angular: '<img [class]="`${someVar ? `a ` : ``}${color}`" />',
+          jsx: "() => <img class={`${someVar ? `a ` : ``}${color}`} />",
+          svelte: "<img class={`${someVar ? `a ` : ``}${color}`} />",
+          vue: '<template><img :class="`${someVar ? `a ` : ``}${color}`" /></template>'
+        },
+        {
+          angular: '<img [class]="`${color}${size}${someVar ? ` a` : ``}`" />',
+          jsx: "() => <img class={`${color}${size}${someVar ? ` a` : ``}`} />",
+          svelte: "<img class={`${color}${size}${someVar ? ` a` : ``}`} />",
+          vue: '<template><img :class="`${color}${size}${someVar ? ` a` : ``}`" /></template>'
+        },
+        {
+          angular: '<img [class]="`${someVar ? `a ` : ``}${otherVar ? `b` : ``}`" />',
+          jsx: "() => <img class={`${someVar ? `a ` : ``}${otherVar ? `b` : ``}`} />",
+          svelte: "<img class={`${someVar ? `a ` : ``}${otherVar ? `b` : ``}`} />",
+          vue: '<template><img :class="`${someVar ? `a ` : ``}${otherVar ? `b` : ``}`" /></template>'
+        }
+      ]
+    });
+  });
+
   it("should trim unnecessary whitespace in conditionally concatenated strings", () => {
     lint(noUnnecessaryWhitespace, {
       invalid: [

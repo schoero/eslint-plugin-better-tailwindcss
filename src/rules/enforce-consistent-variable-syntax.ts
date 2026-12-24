@@ -201,7 +201,7 @@ function extractBalanced(className: string, start = "(", end = ")") {
       continue;
     }
 
-    if(className[i] === end){
+    if(className[i] === end && !hasEnded){
       parenthesesCount--;
 
       if(parenthesesCount === 0){

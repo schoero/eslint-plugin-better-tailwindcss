@@ -970,6 +970,86 @@ describe(enforceConsistentVariableSyntax.name, () => {
     );
   });
 
+  it.runIf(getTailwindCSSVersion().major >= 4)("should keep the closing bracket of the modifier in tailwind >= 4", () => {
+    lint(
+      enforceConsistentVariableSyntax,
+      {
+        invalid: [
+          {
+            angular: `<img class="bg-[var(--brand)]/[50%]" />`,
+            angularOutput: `<img class="bg-(--brand)/[50%]" />`,
+            html: `<img class="bg-[var(--brand)]/[50%]" />`,
+            htmlOutput: `<img class="bg-(--brand)/[50%]" />`,
+            jsx: `() => <img class="bg-[var(--brand)]/[50%]" />`,
+            jsxOutput: `() => <img class="bg-(--brand)/[50%]" />`,
+            svelte: `<img class="bg-[var(--brand)]/[50%]" />`,
+            svelteOutput: `<img class="bg-(--brand)/[50%]" />`,
+            vue: `<template><img class="bg-[var(--brand)]/[50%]" /></template>`,
+            vueOutput: `<template><img class="bg-(--brand)/[50%]" /></template>`,
+
+            errors: 1,
+            options: [{ syntax: "shorthand" }]
+          },
+          {
+            angular: `<img class="bg-(--brand)/(--alpha)" />`,
+            angularOutput: `<img class="bg-[var(--brand)]/(--alpha)" />`,
+            html: `<img class="bg-(--brand)/(--alpha)" />`,
+            htmlOutput: `<img class="bg-[var(--brand)]/(--alpha)" />`,
+            jsx: `() => <img class="bg-(--brand)/(--alpha)" />`,
+            jsxOutput: `() => <img class="bg-[var(--brand)]/(--alpha)" />`,
+            svelte: `<img class="bg-(--brand)/(--alpha)" />`,
+            svelteOutput: `<img class="bg-[var(--brand)]/(--alpha)" />`,
+            vue: `<template><img class="bg-(--brand)/(--alpha)" /></template>`,
+            vueOutput: `<template><img class="bg-[var(--brand)]/(--alpha)" /></template>`,
+
+            errors: 1,
+            options: [{ syntax: "variable" }]
+          }
+        ]
+      }
+    );
+  });
+
+  it.runIf(getTailwindCSSVersion().major <= 3)("should keep the closing bracket of the modifier in tailwind <= 3", () => {
+    lint(
+      enforceConsistentVariableSyntax,
+      {
+        invalid: [
+          {
+            angular: `<img class="bg-[var(--brand)]/[50%]" />`,
+            angularOutput: `<img class="bg-[--brand]/[50%]" />`,
+            html: `<img class="bg-[var(--brand)]/[50%]" />`,
+            htmlOutput: `<img class="bg-[--brand]/[50%]" />`,
+            jsx: `() => <img class="bg-[var(--brand)]/[50%]" />`,
+            jsxOutput: `() => <img class="bg-[--brand]/[50%]" />`,
+            svelte: `<img class="bg-[var(--brand)]/[50%]" />`,
+            svelteOutput: `<img class="bg-[--brand]/[50%]" />`,
+            vue: `<template><img class="bg-[var(--brand)]/[50%]" /></template>`,
+            vueOutput: `<template><img class="bg-[--brand]/[50%]" /></template>`,
+
+            errors: 1,
+            options: [{ syntax: "shorthand" }]
+          },
+          {
+            angular: `<img class="bg-[--brand]/[50%]" />`,
+            angularOutput: `<img class="bg-[var(--brand)]/[50%]" />`,
+            html: `<img class="bg-[--brand]/[50%]" />`,
+            htmlOutput: `<img class="bg-[var(--brand)]/[50%]" />`,
+            jsx: `() => <img class="bg-[--brand]/[50%]" />`,
+            jsxOutput: `() => <img class="bg-[var(--brand)]/[50%]" />`,
+            svelte: `<img class="bg-[--brand]/[50%]" />`,
+            svelteOutput: `<img class="bg-[var(--brand)]/[50%]" />`,
+            vue: `<template><img class="bg-[--brand]/[50%]" /></template>`,
+            vueOutput: `<template><img class="bg-[var(--brand)]/[50%]" /></template>`,
+
+            errors: 1,
+            options: [{ syntax: "variable" }]
+          }
+        ]
+      }
+    );
+  });
+
   it("should not convert variable definitions", () => {
     lint(
       enforceConsistentVariableSyntax,

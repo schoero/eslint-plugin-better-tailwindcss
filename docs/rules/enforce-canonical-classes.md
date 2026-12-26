@@ -43,6 +43,10 @@ If provided, this will be used to determine if arbitrary values can be replaced 
 ### `collapse`
 
 Whether to collapse multiple utilities into a single utility if possible.  
+This also removes utilities that are already covered by another utility, for example `pt-2` in `p-2 pt-2`.
+
+Utilities that also set a CSS variable, like `leading-none` in `text-5xl leading-none` or `shadow-none` in `shadow-none ring-2`, are reported but not fixed automatically, because they could be meant to affect classes that are added elsewhere, for example by a component.
+
 If set to `true`, it is recommended to disable the [`better-tailwindcss/enforce-shorthand-classes`](./enforce-shorthand-classes.md) rule to avoid duplicate reports.
 
 **Type**: `boolean`  

@@ -163,6 +163,7 @@ function lintLiterals(ctx: Context<typeof enforceShorthandClasses>, literals: Li
                 shorthands: shorthands.join(" ")
               },
               fix: "",
+              group: longhandClasses,
               id: "unnecessary",
               warnings
             } as const;
@@ -174,6 +175,7 @@ function lintLiterals(ctx: Context<typeof enforceShorthandClasses>, literals: Li
               shorthands: shorthands.join(" ")
             },
             fix: shorthands.filter(shorthand => !after.includes(shorthand)).join(" "),
+            group: longhandClasses,
             id: "longhand",
             warnings
           } as const;

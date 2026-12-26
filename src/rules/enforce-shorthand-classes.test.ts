@@ -1,10 +1,13 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { enforceShorthandClasses } from "better-tailwindcss:rules/enforce-shorthand-classes.js";
-import { lint } from "better-tailwindcss:tests/utils/lint.js";
+import { eslint } from "better-tailwindcss:tests/utils/eslint.js";
+import { lint, TEST_SYNTAXES } from "better-tailwindcss:tests/utils/lint.js";
 import { css, ts } from "better-tailwindcss:tests/utils/template.js";
 import { values } from "better-tailwindcss:tests/utils/values.js";
 import { getTailwindCSSVersion } from "better-tailwindcss:tests/utils/version";
+
+import eslintPluginBetterTailwindcss from "../configs/config.js";
 
 
 describe(enforceShorthandClasses.name, () => {
@@ -654,6 +657,21 @@ describe(enforceShorthandClasses.name, () => {
         ]
       }
     );
+  });
+
+  it("should not lose classes when the fix of another rule touches one of the longhand classes", async () => {
+    const output = await eslint(`() => <img class=" w-4 h-4 flex" />`, [{
+      ...TEST_SYNTAXES.jsx,
+      plugins: {
+        "better-tailwindcss": eslintPluginBetterTailwindcss
+      },
+      rules: {
+        "better-tailwindcss/enforce-shorthand-classes": "warn",
+        "better-tailwindcss/no-unnecessary-whitespace": "warn"
+      }
+    }]);
+
+    expect(output).toBe(`() => <img class="size-4 flex" />`);
   });
 
 });

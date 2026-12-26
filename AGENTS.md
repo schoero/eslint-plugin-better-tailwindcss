@@ -45,7 +45,7 @@ The plugin is built around a strict separation between parsing and linting:
 
 ### The `ctx` object
 
-- `ctx.report({ id, data, fix?, warnings?, range })` — report a diagnostic. `id` must be a key of `messages`; `data` variables are type-checked against the message template. `fix` is the replacement text for the reported range. `warnings` forwards config warnings (see "Tailwind worker helpers").
+- `ctx.report({ id, data, fix?, warnings?, range })` — report a diagnostic. `id` must be a key of `messages`; `data` variables are type-checked against the message template. `fix` is the replacement text for the reported range, or a list of `{ range, text }` replacements that are only applied together. `warnings` forwards config warnings (see "Tailwind worker helpers").
 - `ctx.options` — the rule's validated options (schema defaults applied) merged with the common options. See `CommonOptions` in `src/options/descriptions.ts`. Never read options from anywhere else.
 - `ctx.version` — the detected Tailwind CSS version (`{ major, minor, patch }`). Gate version-specific behavior on `ctx.version.major`.
 - `ctx.cwd` / `ctx.installation` — the working directory and Tailwind installation path used for resolution.
@@ -61,7 +61,7 @@ The plugin is built around a strict separation between parsing and linting:
 
 ### Core linting helpers
 
-- `lintClasses(ctx, literal, report)` from `src/utils/lint.ts`: simplifies linting whole literals. It iterates every class in a literal, computes exact report ranges, and calls `ctx.report` for each non-empty callback result. Return a report descriptor (`{ id, data, fix?, warnings? }` or `{ message, fix?, warnings? }`) to report, or `false`/`undefined` to skip a class. Returning a `fix` also updates the shared `after` array so later iterations see already-fixed class names.
+- `lintClasses(ctx, literal, report)` from `src/utils/lint.ts`: simplifies linting whole literals. It iterates every class in a literal, computes exact report ranges, and calls `ctx.report` for each non-empty callback result. Return a report descriptor (`{ id, data, fix?, group?, warnings? }` or `{ message, fix?, group?, warnings? }`) to report, or `false`/`undefined` to skip a class. Returning a `fix` also updates the shared `after` array so later iterations see already-fixed class names. When the fixes of multiple classes depend on each other (e.g. `w-4 h-4` → `size-4`), return the class names as `group`, so that they are only applied together.
 - `splitClasses(classes)` / `splitWhitespaces(classes)` from `src/utils/utils.ts`: split a class string into class chunks or whitespace chunks (aligned by index).
 - `buildClass(ctx, parts)` from `src/utils/class.ts`: reassembles a class string from dissected parts (`variants`, `prefix`, `negative`, `base`, `important`), placing the prefix correctly for Tailwind v3 vs v4.
 - `replacePlaceholders(template, match)` from `src/utils/utils.ts`: substitutes `$1…$n` placeholders with regex capture groups (used to build fix strings).

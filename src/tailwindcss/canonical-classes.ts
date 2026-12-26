@@ -14,6 +14,8 @@ export type CanonicalClasses = {
   [originalClass: string]: {
     input: string[];
     output: string;
+    /** Whether the unnecessary class sets a variable, which could affect classes outside of the class list. */
+    isUnsafe?: boolean | undefined;
   };
 };
 

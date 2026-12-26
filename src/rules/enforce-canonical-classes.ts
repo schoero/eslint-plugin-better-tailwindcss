@@ -56,7 +56,8 @@ export const enforceCanonicalClasses = createRule({
 
   messages: {
     multiple: "The classes: \"{{ classNames }}\" can be simplified to \"{{canonicalClass}}\".",
-    single: "The class: \"{{ className }}\" can be simplified to \"{{canonicalClass}}\"."
+    single: "The class: \"{{ className }}\" can be simplified to \"{{canonicalClass}}\".",
+    unnecessary: "Unnecessary class detected. \"{{ className }}\" has no effect when used with \"{{ coveredBy }}\". Remove it, unless it is meant to affect classes that are added elsewhere, e.g. by a component."
   },
 
   initialize: ctx => {
@@ -108,6 +109,17 @@ function lintLiterals(ctx: Context<typeof enforceCanonicalClasses>, literals: Li
         canonicalClass.output === `${prefix}${suffix}${literal.utility}`
       ){
         return;
+      }
+
+      if(canonicalClass.isUnsafe){
+        return {
+          data: {
+            className,
+            coveredBy: canonicalClass.output
+          },
+          id: "unnecessary",
+          warnings
+        } as const;
       }
 
       if(canonicalClass.input.length > 1){

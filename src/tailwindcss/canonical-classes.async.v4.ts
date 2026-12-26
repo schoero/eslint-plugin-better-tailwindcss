@@ -1,3 +1,4 @@
+import { getRedundantClasses } from "./redundant-classes.async.v4.js";
 import { getUnknownClasses } from "./unknown-classes.async.v4.js";
 
 import type { CanonicalClasses, CanonicalClassOptions } from "./canonical-classes.js";
@@ -45,6 +46,16 @@ export function getCanonicalClasses(tailwindContext: any, classes: string[], opt
       input: [unknownClass],
       output: unknownClass
     };
+  }
+
+  if(options.collapse){
+    for(const { className, coveredBy, setsVariable } of getRedundantClasses(tailwindContext, knownClasses, options.logicalToPhysical)){
+      result[className] = {
+        input: [coveredBy, className],
+        isUnsafe: setsVariable,
+        output: coveredBy
+      };
+    }
   }
 
   if(canonicalClasses.length === 0){

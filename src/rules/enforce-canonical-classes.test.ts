@@ -637,6 +637,249 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceCanonicalClasses.name,
     );
   });
 
+  it("should remove classes that are already covered by another class", () => {
+    lint(enforceCanonicalClasses, {
+      invalid: [
+        {
+          angular: `<img class="p-2 flex pt-2" />`,
+          angularOutput: `<img class="p-2 flex " />`,
+          html: `<img class="p-2 flex pt-2" />`,
+          htmlOutput: `<img class="p-2 flex " />`,
+          jsx: `() => <img class="p-2 flex pt-2" />`,
+          jsxOutput: `() => <img class="p-2 flex " />`,
+          svelte: `<img class="p-2 flex pt-2" />`,
+          svelteOutput: `<img class="p-2 flex " />`,
+          vue: `<template><img class="p-2 flex pt-2" /></template>`,
+          vueOutput: `<template><img class="p-2 flex " /></template>`,
+
+          errors: [{
+            message: values(enforceCanonicalClasses.messages!.multiple, {
+              canonicalClass: "p-2",
+              classNames: "p-2, pt-2"
+            })
+          }],
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css"
+          }]
+        },
+        ...[
+          ["p-2 px-2", "p-2 "],
+          ["px-2 pl-2", "px-2 "],
+          ["p-2 ps-2", "p-2 "],
+          ["size-4 h-4", "size-4 "],
+          ["truncate overflow-hidden", "truncate "],
+          ["inset-0 top-0", "inset-0 "],
+          ["rounded-lg rounded-t-lg", "rounded-lg "],
+          ["border-2 border-t-2 border-dashed", "border-2  border-dashed"],
+          ["md:p-2 md:pt-2", "md:p-2 "],
+          ["p-2! pt-2!", "p-2! "],
+          ["p-2 pt-2 md:p-4", "p-2  md:p-4"]
+        ].map(([classes, output]) => ({
+          jsx: `() => <img class="${classes}" />`,
+          jsxOutput: `() => <img class="${output}" />`,
+
+          errors: 1,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{ entryPoint: "styles.css" }] as [{ entryPoint: string; }]
+        }))
+      ],
+      valid: [
+        "flex grid",
+        "p-2 p-2",
+        "p-4 pt-2",
+        "p-2 md:pt-2",
+        "p-2 pt-2!",
+        "p-2 px-4 pl-2",
+        "p-2 ps-4 pl-2",
+        "pl-2 ps-2",
+        "p-[1px_2px] px-[1px_2px]",
+        "blur-sm brightness-50",
+        "shadow-md ring-1",
+        "from-red-500 p-2",
+        "mask-t-to-8 mask-l-to-4 mask-l-to-5"
+      ].map(classes => ({
+        jsx: `() => <img class="${classes}" />`,
+
+        files: {
+          "styles.css": css`
+            @import "tailwindcss";
+          `
+        },
+        options: [{ entryPoint: "styles.css" }]
+      }))
+    });
+  });
+
+  it("should not remove classes that use a different theme variable with the same value", () => {
+    lint(enforceCanonicalClasses, {
+      valid: [
+        {
+          jsx: `() => <img class="p-card pt-page" />`,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+
+              @theme {
+                --spacing-card: 1rem;
+                --spacing-page: 1rem;
+              }
+            `
+          },
+          options: [{
+            entryPoint: "styles.css"
+          }]
+        }
+      ]
+    });
+  });
+
+  it("should not remove covered classes when `collapse` is disabled", () => {
+    lint(enforceCanonicalClasses, {
+      valid: [
+        {
+          jsx: `() => <img class="p-2 pt-2 text-5xl leading-none" />`,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            collapse: false,
+            entryPoint: "styles.css"
+          }]
+        }
+      ]
+    });
+  });
+
+  it("should not mix logical and physical properties when `logical` is disabled", () => {
+    lint(enforceCanonicalClasses, {
+      invalid: [
+        {
+          jsx: `() => <img class="p-2 pt-2" />`,
+          jsxOutput: `() => <img class="p-2 " />`,
+
+          errors: 1,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css",
+            logical: false
+          }]
+        }
+      ],
+      valid: [
+        {
+          jsx: `() => <img class="p-2 px-2" />`,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css",
+            logical: false
+          }]
+        }
+      ]
+    });
+  });
+
+  it("should report but not fix covered classes that set a variable", () => {
+    lint(enforceCanonicalClasses, {
+      invalid: [
+        {
+          angular: `<img class="text-5xl leading-none" />`,
+          html: `<img class="text-5xl leading-none" />`,
+          jsx: `() => <img class="text-5xl leading-none" />`,
+          svelte: `<img class="text-5xl leading-none" />`,
+          vue: `<template><img class="text-5xl leading-none" /></template>`,
+
+          errors: [{
+            message: values(enforceCanonicalClasses.messages!.unnecessary, {
+              className: "leading-none",
+              coveredBy: "text-5xl"
+            })
+          }],
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css"
+          }]
+        },
+        {
+          jsx: `() => <img class="shadow-none ring-2" />`,
+
+          errors: [{
+            message: values(enforceCanonicalClasses.messages!.unnecessary, {
+              className: "shadow-none",
+              coveredBy: "ring-2"
+            })
+          }],
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss";
+            `
+          },
+          options: [{
+            entryPoint: "styles.css"
+          }]
+        },
+        {
+          jsx: `() => <img class="tw:text-5xl tw:leading-none" />`,
+
+          errors: 1,
+
+          files: {
+            "styles.css": css`
+              @import "tailwindcss" prefix(tw);
+            `
+          },
+          options: [{
+            entryPoint: "styles.css"
+          }]
+        }
+      ],
+      valid: [
+        // `md:text-xl` would use its own line height without `leading-none`
+        "text-5xl leading-none md:text-xl",
+        "leading-6 md:text-5xl md:leading-none"
+      ].map(classes => ({
+        jsx: `() => <img class="${classes}" />`,
+
+        files: {
+          "styles.css": css`
+            @import "tailwindcss";
+          `
+        },
+        options: [{ entryPoint: "styles.css" }]
+      }))
+    });
+  });
+
   // #304
   it("should not remove unrelated classes when simplifying", { timeout: 30_000 }, () => {
     lint(enforceCanonicalClasses, {

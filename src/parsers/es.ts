@@ -65,16 +65,15 @@ import type {
 import type { GenericNodeWithParent } from "better-tailwindcss:utils/utils.js";
 
 
-export const ES_CONTAINER_TYPES_TO_REPLACE_QUOTES: string[] = [
-  "ArrayExpression",
-  "Property",
-  "CallExpression",
-  "VariableDeclarator",
-  "ConditionalExpression",
-  "LogicalExpression"
+export const ES_CONTAINER_TYPES_TO_INSERT_BRACES: string[] = [
 ];
 
-export const ES_CONTAINER_TYPES_TO_INSERT_BRACES: string[] = [
+// added whitespace would change the import path, the URL or the literal type
+const ES_CONTAINER_TYPES_WITHOUT_MULTILINE: string[] = [
+  "ImportExpression",
+  "NewExpression",
+  "TSImportType",
+  "TSLiteralType"
 ];
 
 
@@ -279,7 +278,8 @@ function getStringLiteralByESStringLiteralInternal(ctx: Rule.RuleContext, node: 
   const whitespaces = getWhitespace(content);
   const indentation = getIndentation(line);
   const multilineQuotes = getMultilineQuotes(node);
-  const supportsMultiline = !isESObjectKey(node);
+  const supportsMultiline = !("key" in node.parent && node.parent.key === node) &&
+    !ES_CONTAINER_TYPES_WITHOUT_MULTILINE.includes(node.parent.type);
   const concatenation = getStringConcatenationMeta(ctx, node, visitedNodes);
 
   return {
@@ -345,9 +345,8 @@ function getLiteralByESTemplateElementInternal(ctx: Rule.RuleContext, node: ESTe
 
 function getMultilineQuotes(node: ESNode & Rule.NodeParentExtension): MultilineMeta {
   const surroundingBraces = ES_CONTAINER_TYPES_TO_INSERT_BRACES.includes(node.parent.type);
-  const multilineQuotes: LiteralValueQuotes[] = ES_CONTAINER_TYPES_TO_REPLACE_QUOTES.includes(node.parent.type)
-    ? ["`"]
-    : [];
+  // only an attribute value may span lines in quotes, a string in code has to become a template literal
+  const multilineQuotes: LiteralValueQuotes[] = node.parent.type === "JSXAttribute" ? [] : ["`"];
 
   return {
     multilineQuotes,

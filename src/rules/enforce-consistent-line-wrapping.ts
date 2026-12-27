@@ -14,7 +14,7 @@ import { createGetDissectedClasses, getDissectedClasses } from "better-tailwindc
 import { async } from "better-tailwindcss:utils/context.js";
 import { escapeNestedQuotes } from "better-tailwindcss:utils/quotes.js";
 import { createRule } from "better-tailwindcss:utils/rule.js";
-import { display, splitClasses } from "better-tailwindcss:utils/utils.js";
+import { display, isConcatenatedLeft, isConcatenatedRight, splitClasses } from "better-tailwindcss:utils/utils.js";
 
 import type { DissectedClasses } from "better-tailwindcss:tailwindcss/dissect-classes.js";
 import type { BracesMeta, Literal, QuoteMeta, WhitespaceMeta } from "better-tailwindcss:types/ast.js";
@@ -151,7 +151,7 @@ function lintLiterals(ctx: Context<typeof enforceConsistentLineWrapping>, litera
     const multilineClasses = new Lines(ctx, lineStartPosition);
     const singlelineClasses = new Lines(ctx, lineStartPosition);
 
-    const classes = splitClasses(literal.content);
+    const classes = splitClasses(getEscapedContent(literal, multilineQuotes));
 
     const { dissectedClasses, warnings: dissectWarnings } = getDissectedClasses(asyncCtx, classes);
 
@@ -396,6 +396,11 @@ function lintLiterals(ctx: Context<typeof enforceConsistentLineWrapping>, litera
         break collapse;
       }
 
+      // disallow collapsing if classes would touch a concatenated class without the surrounding whitespace
+      if(isGluedToNeighbor({ ...literal, leadingWhitespace: "", trailingWhitespace: "" })){
+        break collapse;
+      }
+
       // disallow collapsing if the original literal was a single line (keeps original whitespace)
       if(!literal.content.includes(getLineBreaks(ctx))){
         break collapse;
@@ -514,6 +519,11 @@ function lintLiterals(ctx: Context<typeof enforceConsistentLineWrapping>, litera
       continue;
     }
 
+    // a line break next to a concatenated or interpolated neighbor without whitespace in between would split a class in two
+    if(isGluedToNeighbor(literal)){
+      continue;
+    }
+
     // convert a static attribute to a bound attribute with a template literal, or wrap in place
     const fix = binding
       ? `${binding.opening}${fixedClasses}${binding.closing}`
@@ -534,6 +544,19 @@ function lintLiterals(ctx: Context<typeof enforceConsistentLineWrapping>, litera
 
   }
 
+}
+
+function getEscapedContent(literal: Literal, multilineQuotes: Literal["multilineQuotes"]): string {
+  if(!multilineQuotes?.includes("`")){
+    return literal.content;
+  }
+
+  // a quoted string that becomes a template literal must not gain a `${` or an unescaped backtick
+  return literal.content.replace(/\\.|`|\$\{/g, match => match.startsWith("\\") ? match : `\\${match}`);
+}
+
+function isGluedToNeighbor(literal: Literal): boolean {
+  return !literal.closingBraces && isConcatenatedLeft(literal) || !literal.openingBraces && isConcatenatedRight(literal);
 }
 
 function getLineStartIndentation(ctx: Context<typeof enforceConsistentLineWrapping>, literal: Literal): number {

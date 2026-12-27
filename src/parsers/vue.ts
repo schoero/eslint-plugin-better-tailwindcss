@@ -1,6 +1,4 @@
 import {
-  ES_CONTAINER_TYPES_TO_INSERT_BRACES,
-  ES_CONTAINER_TYPES_TO_REPLACE_QUOTES,
   getESMatcherFunctions,
   getLiteralsByESLiteralNode,
   hasESNodeParentExtension,
@@ -25,20 +23,10 @@ import type {
   BindingMeta,
   Literal,
   LiteralValueQuotes,
-  MultilineMeta,
   QuoteMeta,
   StringLiteral
 } from "better-tailwindcss:types/ast.js";
 import type { AttributeSelector, MatcherFunctions, SelectorMatcher } from "better-tailwindcss:types/rule.js";
-
-
-export const VUE_CONTAINER_TYPES_TO_REPLACE_QUOTES = [
-  ...ES_CONTAINER_TYPES_TO_REPLACE_QUOTES
-];
-
-export const VUE_CONTAINER_TYPES_TO_INSERT_BRACES = [
-  ...ES_CONTAINER_TYPES_TO_INSERT_BRACES
-];
 
 
 export function getAttributesByVueStartTag(ctx: Rule.RuleContext, node: AST.VStartTag): (AST.VAttribute | AST.VDirective)[] {
@@ -83,7 +71,7 @@ function getLiteralsByVueLiteralNode(ctx: Rule.RuleContext, node: ESBaseNode): L
   }
 
   if(isESStringLike(node)){
-    return getLiteralsByVueESLiteralNode(ctx, node);
+    return getLiteralsByESLiteralNode(ctx, node);
   }
 
   return [];
@@ -99,19 +87,6 @@ function getLiteralsByVueMatchers(ctx: Rule.RuleContext, node: ESBaseNode, match
   return literals.filter(deduplicateLiterals);
 }
 
-function getLiteralsByVueESLiteralNode(ctx: Rule.RuleContext, node: ESBaseNode & Rule.NodeParentExtension): Literal[] {
-  const literals = getLiteralsByESLiteralNode(ctx, node);
-
-  return literals.map(literal => {
-    const multilineQuotes = getMultilineQuotes(node);
-
-    return {
-      ...literal,
-      ...multilineQuotes
-    };
-  });
-}
-
 function getStringLiteralByVueStringLiteral(ctx: Rule.RuleContext, node: AST.VLiteral): StringLiteral {
 
   const raw = ctx.sourceCode.getText(node as unknown as ESNode);
@@ -121,13 +96,11 @@ function getStringLiteralByVueStringLiteral(ctx: Rule.RuleContext, node: AST.VLi
   const content = getContent(raw, quotes);
   const whitespaces = getWhitespace(content);
   const indentation = getIndentation(line);
-  const multilineQuotes = getMultilineQuotes(node);
   const binding = getBinding(node, quotes, content);
 
   return {
     ...whitespaces,
     ...quotes,
-    ...multilineQuotes,
     ...binding && { binding },
     content,
     indentation,
@@ -176,18 +149,6 @@ function getBinding(node: AST.VLiteral, quotes: QuoteMeta, content: string): Bin
     multilineQuotes: ["`"] as LiteralValueQuotes[],
     opening: `:${name}=${openingQuote}`,
     range: [attribute.range[0], attribute.range[1]]
-  };
-}
-
-function getMultilineQuotes(node: ESBaseNode & Rule.NodeParentExtension | AST.VLiteral): MultilineMeta {
-  const surroundingBraces = VUE_CONTAINER_TYPES_TO_INSERT_BRACES.includes(node.parent.type);
-  const multilineQuotes: LiteralValueQuotes[] = VUE_CONTAINER_TYPES_TO_REPLACE_QUOTES.includes(node.parent.type)
-    ? ["`"]
-    : [];
-
-  return {
-    multilineQuotes,
-    surroundingBraces
   };
 }
 

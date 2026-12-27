@@ -1,10 +1,4 @@
-import {
-  ES_CONTAINER_TYPES_TO_REPLACE_QUOTES,
-  getESMatcherFunctions,
-  getLiteralsByESLiteralNode,
-  hasESNodeParentExtension,
-  isESStringLike
-} from "better-tailwindcss:parsers/es.js";
+import { getESMatcherFunctions, getLiteralsByESLiteralNode, isESStringLike } from "better-tailwindcss:parsers/es.js";
 import { getLiteralNodesByMatchers } from "better-tailwindcss:utils/matchers.js";
 import {
   addAttribute,
@@ -33,23 +27,8 @@ import type {
   SvelteStyleDirective
 } from "svelte-eslint-parser/lib/ast/index.js";
 
-import type {
-  BracesMeta,
-  Literal,
-  LiteralValueQuotes,
-  MultilineMeta,
-  StringLiteral
-} from "better-tailwindcss:types/ast.js";
+import type { BracesMeta, Literal, StringLiteral } from "better-tailwindcss:types/ast.js";
 import type { AttributeSelector, MatcherFunctions, SelectorMatcher } from "better-tailwindcss:types/rule.js";
-
-
-export const SVELTE_CONTAINER_TYPES_TO_REPLACE_QUOTES = [
-  ...ES_CONTAINER_TYPES_TO_REPLACE_QUOTES,
-  "SvelteMustacheTag"
-];
-
-export const SVELTE_CONTAINER_TYPES_TO_INSERT_BRACES: string[] = [
-];
 
 
 export function getAttributesBySvelteTag(ctx: Rule.RuleContext, node: SvelteStartTag): SvelteAttribute[] {
@@ -160,26 +139,11 @@ function getLiteralsBySvelteLiteralNode(ctx: Rule.RuleContext, node: ESBaseNode)
   }
 
   if(isESStringLike(node)){
-    return getLiteralsBySvelteESLiteralNode(ctx, node);
+    return getLiteralsByESLiteralNode(ctx, node);
   }
 
   return [];
 
-}
-
-function getLiteralsBySvelteESLiteralNode(ctx: Rule.RuleContext, node: ESBaseNode): Literal[] {
-  const literals = getLiteralsByESLiteralNode(ctx, node);
-
-  return literals.map(literal => {
-    if(!hasESNodeParentExtension(node)){ return literal; }
-
-    const multilineQuotes = getMultilineQuotes(node);
-
-    return {
-      ...literal,
-      ...multilineQuotes
-    };
-  });
 }
 
 function getStringLiteralBySvelteName(ctx: Rule.RuleContext, node: SvelteName): StringLiteral {
@@ -193,13 +157,11 @@ function getStringLiteralBySvelteName(ctx: Rule.RuleContext, node: SvelteName): 
   const whitespaces = getWhitespace(content);
   const line = ctx.sourceCode.lines[isInterpolated ? node.parent.loc.start.line - 1 : node.loc.start.line - 1];
   const indentation = getIndentation(line);
-  const multilineQuotes = getMultilineQuotes(node);
 
   return {
     ...whitespaces,
     ...quotes,
     ...braces,
-    ...multilineQuotes,
     content,
     indentation,
     isInterpolated,
@@ -223,13 +185,11 @@ function getStringLiteralBySvelteStringLiteral(ctx: Rule.RuleContext, node: Svel
   const whitespaces = getWhitespace(content);
   const line = ctx.sourceCode.lines[isInterpolated ? node.parent.loc.start.line - 1 : node.loc.start.line - 1];
   const indentation = getIndentation(line);
-  const multilineQuotes = getMultilineQuotes(node);
 
   return {
     ...whitespaces,
     ...quotes,
     ...braces,
-    ...multilineQuotes,
     content,
     indentation,
     isInterpolated,
@@ -257,18 +217,6 @@ function getBracesByString(ctx: Rule.RuleContext, raw: string): BracesMeta {
 function getIsInterpolated(ctx: Rule.RuleContext, raw: string): boolean {
   const braces = getBracesByString(ctx, raw);
   return !!braces.closingBraces || !!braces.openingBraces;
-}
-
-function getMultilineQuotes(node: ESBaseNode & Rule.NodeParentExtension | SvelteLiteral | SvelteName): MultilineMeta {
-  const surroundingBraces = SVELTE_CONTAINER_TYPES_TO_INSERT_BRACES.includes(node.parent.type);
-  const multilineQuotes: LiteralValueQuotes[] = SVELTE_CONTAINER_TYPES_TO_REPLACE_QUOTES.includes(node.parent.type)
-    ? ["'", "\"", "`"]
-    : [];
-
-  return {
-    multilineQuotes,
-    surroundingBraces
-  };
 }
 
 function isSvelteAttribute(node:

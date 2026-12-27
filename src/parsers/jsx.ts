@@ -1,10 +1,7 @@
 import {
-  ES_CONTAINER_TYPES_TO_INSERT_BRACES,
-  ES_CONTAINER_TYPES_TO_REPLACE_QUOTES,
   getLiteralsByESMatchers,
   getLiteralsByESTemplateLiteral,
   getStringLiteralByESStringLiteral,
-  hasESNodeParentExtension,
   isESNode,
   isESSimpleStringLiteral,
   isESTemplateLiteral
@@ -12,22 +9,12 @@ import {
 import { addAttribute, deduplicateLiterals, matchesName } from "better-tailwindcss:utils/utils.js";
 
 import type { Rule } from "eslint";
-import type { BaseNode as ESBaseNode, TemplateLiteral as ESTemplateLiteral } from "estree";
+import type { TemplateLiteral as ESTemplateLiteral } from "estree";
 import type { JSXAttribute, BaseNode as JSXBaseNode, JSXExpressionContainer, JSXOpeningElement } from "estree-jsx";
 
 import type { ESSimpleStringLiteral } from "better-tailwindcss:parsers/es.js";
-import type { Literal, LiteralValueQuotes, MultilineMeta } from "better-tailwindcss:types/ast.js";
+import type { Literal } from "better-tailwindcss:types/ast.js";
 import type { AttributeSelector } from "better-tailwindcss:types/rule.js";
-
-
-export const JSX_CONTAINER_TYPES_TO_REPLACE_QUOTES = [
-  ...ES_CONTAINER_TYPES_TO_REPLACE_QUOTES,
-  "JSXExpressionContainer"
-];
-
-export const JSX_CONTAINER_TYPES_TO_INSERT_BRACES = [
-  ...ES_CONTAINER_TYPES_TO_INSERT_BRACES
-];
 
 
 export function getLiteralsByJSXAttribute(ctx: Rule.RuleContext, attribute: JSXAttribute, selectors: AttributeSelector[]): Literal[] {
@@ -82,7 +69,7 @@ function getLiteralsByJSXAttributeValue(ctx: Rule.RuleContext, value: JSXAttribu
   if(!value){ return []; }
 
   if(isESSimpleStringLiteral(value)){
-    const stringLiteral = getStringLiteralByJSXStringLiteral(ctx, value);
+    const stringLiteral = getStringLiteralByESStringLiteral(ctx, value);
 
     if(stringLiteral){
       return [stringLiteral];
@@ -90,7 +77,7 @@ function getLiteralsByJSXAttributeValue(ctx: Rule.RuleContext, value: JSXAttribu
   }
 
   if(isJSXExpressionContainerWithESSimpleStringLiteral(value)){
-    const stringLiteral = getStringLiteralByJSXStringLiteral(ctx, value.expression);
+    const stringLiteral = getStringLiteralByESStringLiteral(ctx, value.expression);
 
     if(stringLiteral){
       return [stringLiteral];
@@ -98,54 +85,11 @@ function getLiteralsByJSXAttributeValue(ctx: Rule.RuleContext, value: JSXAttribu
   }
 
   if(isJSXExpressionContainerWithESTemplateLiteral(value)){
-    return getLiteralsByJSXTemplateLiteral(ctx, value.expression);
+    return getLiteralsByESTemplateLiteral(ctx, value.expression);
   }
 
   return [];
 
-}
-
-function getStringLiteralByJSXStringLiteral(ctx: Rule.RuleContext, node: ESSimpleStringLiteral): Literal | undefined {
-  const literal = getStringLiteralByESStringLiteral(ctx, node);
-  const multilineQuotes = getMultilineQuotes(node);
-
-  if(!literal){
-    return;
-  }
-
-  return {
-    ...literal,
-    ...multilineQuotes
-  };
-}
-
-function getLiteralsByJSXTemplateLiteral(ctx: Rule.RuleContext, node: ESTemplateLiteral): Literal[] {
-  const literals = getLiteralsByESTemplateLiteral(ctx, node);
-
-  return literals.map(literal => {
-    if(!hasESNodeParentExtension(node)){
-      return literal;
-    }
-
-    const multilineQuotes = getMultilineQuotes(node);
-
-    return {
-      ...literal,
-      ...multilineQuotes
-    };
-  });
-}
-
-function getMultilineQuotes(node: ESBaseNode & Rule.NodeParentExtension): MultilineMeta {
-  const surroundingBraces = JSX_CONTAINER_TYPES_TO_INSERT_BRACES.includes(node.parent.type);
-  const multilineQuotes: LiteralValueQuotes[] = JSX_CONTAINER_TYPES_TO_REPLACE_QUOTES.includes(node.parent.type)
-    ? ["`"]
-    : [];
-
-  return {
-    multilineQuotes,
-    surroundingBraces
-  };
 }
 
 function isJSXExpressionContainerWithESSimpleStringLiteral(node: JSXBaseNode): node is JSXExpressionContainer & { expression: ESSimpleStringLiteral; } {

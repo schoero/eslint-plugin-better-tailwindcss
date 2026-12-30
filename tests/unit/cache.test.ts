@@ -200,19 +200,6 @@ describe("cache", () => {
     expect(cache.has("dependent")).toBe(false);
   });
 
-  it("should keep dependents valid when a dependency is written with an identical value", () => {
-    const cache = new Cache();
-
-    cache.set("dependency", 1);
-    cache.set("dependent", true, { dependencies: ["dependency"] });
-
-    const version = cache.version("dependency");
-    cache.set("dependency", 1);
-
-    expect(cache.version("dependency")).toBe(version);
-    expect(cache.has("dependent")).toBe(true);
-  });
-
   it("should not store values whose dependencies are missing", () => {
     const cache = new Cache();
 

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 export type CacheKeyPart = boolean | number | string | undefined;
 
 export interface CacheOptions {
-  // keys of other entries the value is derived from. The value becomes stale when one of them changes or disappears.
+  // keys of other entries the value is derived from. The value becomes stale when one of them is written again or disappears.
   dependencies?: readonly string[];
   // files the value is derived from, optionally with the modification time they had when they were read. The value becomes stale when one of them changes.
   files?: readonly string[] | Readonly<Record<string, number>>;
@@ -14,7 +14,7 @@ export interface CacheOptions {
 }
 
 interface Snapshot {
-  dependencies: readonly { key: string; version: number; }[];
+  dependencies: readonly Entry[];
   files: readonly { modified: number; path: string; }[];
   weight: number;
 }
@@ -28,14 +28,12 @@ interface Entry extends Snapshot {
   older: Entry | undefined;
   validatedAt: number;
   value: unknown;
-  version: number;
 }
 
 // modification time recorded for files that do not exist, so that their creation is detected.
 export const MISSING_FILE = -1;
 
-export const CAPACITY = 100_000;
-const MAX_DEPENDENCY_DEPTH = 8;
+const CAPACITY = 100_000;
 
 // most entries depend on nothing or only on the tailwind context, sharing the empty list saves an allocation per entry
 const NONE: readonly never[] = Object.freeze([]);
@@ -48,9 +46,8 @@ export function cacheKey(...parts: CacheKeyPart[]): string {
 
 // a least recently used cache whose entries can depend on files and on other entries.
 // - The least recently used entries are evicted when the summed weight of all entries exceeds the capacity.
-// - An entry is valid while the files it depends on keep their modification time and the entries it depends on keep their version.
+// - An entry is valid while the files it depends on keep their modification time and the entries it depends on are not replaced or removed.
 // - Files are only checked once between two calls to `refresh()`.
-// - Writing a value that is identical (`Object.is`) to the cached one keeps the version, so entries derived from it stay valid.
 export class Cache {
 
   private readonly entries = new Map<string, Entry>();
@@ -59,9 +56,6 @@ export class Cache {
   // a linked list instead of reinserting map entries, so that using and evicting an entry does not depend on the size of the cache
   private newest: Entry | undefined;
   private oldest: Entry | undefined;
-
-  // the version of the next written value
-  private clock = 0;
 
   // advances with every change that can turn a valid entry stale, a validation stays valid until then
   private generation = 0;
@@ -80,10 +74,6 @@ export class Cache {
 
   has(key: string): boolean {
     return this.lookup(key) !== undefined;
-  }
-
-  version(key: string): number | undefined {
-    return this.lookup(key)?.version;
   }
 
   getOrCreate<Value>(key: string, create: () => Value, options?: CacheOptions): Value {
@@ -157,10 +147,6 @@ export class Cache {
     return modified;
   }
 
-  get size(): number {
-    return this.entries.size;
-  }
-
   private lookup(key: string): Entry | undefined {
     const entry = this.entries.get(key);
 
@@ -168,37 +154,37 @@ export class Cache {
       return;
     }
 
-    if(!this.isValid(entry, 0)){
+    if(!this.isValid(entry)){
       this.remove(entry);
       return;
     }
 
-    this.use(entry, 0);
+    this.use(entry);
 
     return entry;
   }
 
   // dependencies are moved after their dependents, so that eviction never removes a dependency before the entries that depend on it
-  private use(entry: Entry, depth: number): void {
+  private use(entry: Entry): void {
     if(entry !== this.newest){
       this.unlink(entry);
       this.link(entry);
     }
 
-    if(depth >= MAX_DEPENDENCY_DEPTH){
-      return;
-    }
-
     for(const dependency of entry.dependencies){
-      const target = this.entries.get(dependency.key);
-
-      if(target){
-        this.use(target, depth + 1);
+      if(this.isStored(dependency)){
+        this.use(dependency);
       }
     }
   }
 
-  private isValid(entry: Entry, depth: number): boolean {
+  // every write stores a new entry, so an entry that was replaced or removed is not the stored one anymore
+  private isStored(entry: Entry): boolean {
+    return this.entries.get(entry.key) === entry;
+  }
+
+  // entries can only depend on entries that already existed, so following the dependencies always ends
+  private isValid(entry: Entry): boolean {
     if(entry.validatedAt === this.generation){
       return true;
     }
@@ -210,11 +196,7 @@ export class Cache {
     }
 
     for(const dependency of entry.dependencies){
-      const target = this.entries.get(dependency.key);
-
-      const isCurrent = target?.version === dependency.version && depth < MAX_DEPENDENCY_DEPTH && this.isValid(target, depth + 1);
-
-      if(!isCurrent){
+      if(!this.isStored(dependency) || !this.isValid(dependency)){
         return false;
       }
     }
@@ -233,19 +215,18 @@ export class Cache {
       : Object.entries(files).map(([path, modified]) => ({ modified, path: resolve(path) }));
 
     // allocated with the exact length, pushing to an empty array reserves space for more elements
-    const dependencySnapshot = new Array<Snapshot["dependencies"][number]>(dependencies.length);
+    const dependencySnapshot = new Array<Entry>(dependencies.length);
 
     for(let index = 0; index < dependencies.length; index++){
-      const key = dependencies[index];
-      const version = this.version(key);
+      const dependency = this.lookup(dependencies[index]);
 
       // the value would be stale right away
-      if(version === undefined){
+      if(!dependency){
         return;
       }
 
-      dependencySnapshot[index] = { key, version };
-      this.entries.get(key)!.isDependency = true;
+      dependency.isDependency = true;
+      dependencySnapshot[index] = dependency;
     }
 
     return {
@@ -262,30 +243,23 @@ export class Cache {
 
     const previous = this.entries.get(key);
 
-    // an unchanged value keeps its version, so entries that were derived from it stay valid
-    const version = previous && Object.is(previous.value, value)
-      ? previous.version
-      : ++this.clock;
-
     if(previous){
-      // entries derived from the previous value stay valid if the version is kept
-      this.remove(previous, previous.version !== version);
+      this.remove(previous);
     }
 
     const entry: Entry = {
       ...snapshot,
-      isDependency: previous?.isDependency ?? false,
+      isDependency: false,
       key,
       newer: undefined,
       older: undefined,
       validatedAt: -1,
-      value,
-      version
+      value
     };
 
     this.entries.set(key, entry);
     this.link(entry);
-    this.use(entry, 0);
+    this.use(entry);
     this.weight += snapshot.weight;
 
     // the entry that was just written is never evicted, even if it exceeds the capacity on its own.
@@ -304,12 +278,12 @@ export class Cache {
   }
 
   // entries that depend on a removed entry become stale, remembered validations have to be repeated
-  private remove(entry: Entry, invalidatesDependents: boolean = entry.isDependency): void {
+  private remove(entry: Entry): void {
     this.entries.delete(entry.key);
     this.unlink(entry);
     this.weight -= entry.weight;
 
-    if(invalidatesDependents){
+    if(entry.isDependency){
       this.generation++;
     }
   }

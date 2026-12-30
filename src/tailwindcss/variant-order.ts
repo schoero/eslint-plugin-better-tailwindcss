@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -19,7 +18,7 @@ export function createGetVariantOrder(ctx: Context): GetVariantOrder {
   const runOperation = createRunOperation(ctx);
 
   getVariantOrder = (ctx, classes) => ({
-    variantOrder: getOrRunOperation(ctx, cacheKey("variant-order", ctx.contextKey, ...classes), () => runOperation("getVariantOrder", ctx, classes)),
+    variantOrder: getOrRunOperation(ctx, "variant-order", classes, () => runOperation("getVariantOrder", ctx, classes)),
     warnings: ctx.warnings
   });
 

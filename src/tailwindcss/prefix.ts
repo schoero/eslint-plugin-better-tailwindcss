@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -23,7 +22,7 @@ export function createGetPrefix(ctx: Context): GetPrefix {
   const runOperation = createRunOperation(ctx);
 
   getPrefix = ctx => ({
-    ...getOrRunOperation(ctx, cacheKey("prefix", ctx.contextKey), () => runOperation("getPrefix", ctx)),
+    ...getOrRunOperation(ctx, "prefix", [], () => runOperation("getPrefix", ctx)),
     warnings: ctx.warnings
   });
 

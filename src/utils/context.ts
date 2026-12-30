@@ -1,7 +1,7 @@
 import { hash } from "node:crypto";
 import { resolve } from "node:path";
 
-import { dropContext, markContextUsed } from "better-tailwindcss:tailwindcss/operation.js";
+import { markContextUsed } from "better-tailwindcss:tailwindcss/operation.js";
 import { cache, cacheKey } from "better-tailwindcss:utils/cache.js";
 import { findPathRecursive } from "better-tailwindcss:utils/fs.js";
 import { resolveCss } from "better-tailwindcss:utils/resolvers.js";
@@ -22,12 +22,13 @@ export interface AsyncContext {
 }
 
 export function async(ctx: Context): AsyncContext {
-  const { path: resolvedTailwindPath, warnings: tailwindConfigWarnings } = getTailwindConfigPath({ configPath: ctx.options.entryPoint ?? ctx.options.tailwindConfig, cwd: ctx.cwd, version: ctx.version });
+  const configPath = ctx.options.entryPoint ?? ctx.options.tailwindConfig;
+
+  const { path: resolvedTailwindPath, warnings: tailwindConfigWarnings } = getTailwindConfigPath({ configPath, cwd: ctx.cwd, version: ctx.version });
   const { path: resolvedTSConfigPath, warnings: tsconfigWarnings } = getTSConfigPath({ configPath: ctx.options.tsconfig, cwd: ctx.cwd });
   const contextKey = getContextKey(ctx.installation, resolvedTailwindPath, resolvedTSConfigPath);
 
-  releaseReplacedContext(ctx, contextKey);
-  markContextUsed(contextKey, ctx.version.major);
+  markContextUsed(cacheKey("context-source", ctx.cwd, configPath, ctx.options.tsconfig), contextKey, ctx.version.major);
 
   return {
     contextKey,
@@ -44,27 +45,6 @@ export function async(ctx: Context): AsyncContext {
 function getContextKey(installation: string, tailwindConfigPath: string, tsconfigPath: string | undefined) {
   const paths = cacheKey(installation, tailwindConfigPath, tsconfigPath);
   return cache.getOrCreate(cacheKey("context-key", paths), () => `tailwind-context:${hash("sha256", paths, "base64url").slice(0, 16)}`);
-}
-
-// when the same cwd and options resolve to a different context, the config, the tsconfig or the tailwind installation moved
-// and the previous context is never used again. It is released instead of being kept until the process ends.
-// a released context that other directories still share is built again on their next use.
-function releaseReplacedContext(ctx: Context, contextKey: string) {
-  const sourceKey = cacheKey("context-source", ctx.cwd, ctx.options.entryPoint ?? ctx.options.tailwindConfig, ctx.options.tsconfig);
-  const previous = cache.get<{ contextKey: string; major: number; }>(sourceKey);
-
-  if(previous?.contextKey === contextKey && previous.major === ctx.version.major){
-    return;
-  }
-
-  cache.set(sourceKey, { contextKey, major: ctx.version.major });
-
-  if(previous === undefined){
-    return;
-  }
-
-  cache.delete(previous.contextKey);
-  dropContext(previous.contextKey, previous.major);
 }
 
 // resolved again when the configured file is created or deleted

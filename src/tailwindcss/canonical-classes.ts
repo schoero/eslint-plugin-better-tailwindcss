@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -33,7 +32,8 @@ export function createGetCanonicalClasses(ctx: Context): GetCanonicalClasses {
   getCanonicalClasses = (ctx, classes, options) => ({
     canonicalClasses: getOrRunOperation(
       ctx,
-      cacheKey("canonical-classes", ctx.contextKey, options.collapse, options.logicalToPhysical, options.rem, ...classes),
+      "canonical-classes",
+      [options.collapse, options.logicalToPhysical, options.rem, ...classes],
       () => runOperation("getCanonicalClasses", ctx, classes, options)
     ),
     warnings: ctx.warnings

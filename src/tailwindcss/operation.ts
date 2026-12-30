@@ -5,7 +5,8 @@ import { createSyncFn } from "synckit";
 import { cache, cacheKey } from "better-tailwindcss:utils/cache.js";
 import { getWorkerOptions } from "better-tailwindcss:utils/worker.js";
 
-import type { Version } from "better-tailwindcss:types/rule.js";
+import type { Context } from "better-tailwindcss:types/rule.js";
+import type { CacheKeyPart, CacheOptions } from "better-tailwindcss:utils/cache.js";
 import type { AsyncContext } from "better-tailwindcss:utils/context.js";
 import type {
   OperationResponse,
@@ -16,16 +17,16 @@ import type {
 
 
 // a context that none of the last linted files used is released in the worker.
-// the limit doubles every time a released context has to be built again, at most `MAX_IDLE_DOUBLINGS` times
-const IDLE_LINTED_FILES = 100;
-const MAX_IDLE_DOUBLINGS = 5;
+// the limit doubles every time a released context has to be built again
+const MIN_IDLE_LINTED_FILES = 100;
+const MAX_IDLE_LINTED_FILES = 3200;
 
 interface ContextRecord {
+  // the number of linted files without the context after which it is released
+  idleLimit: number;
   lastUsedFile: number;
   // the major version of the worker that holds the context
   major: number;
-  // how often the context had to be built again after it was released
-  rebuilds: number;
   released: boolean;
 }
 
@@ -33,68 +34,86 @@ interface ContextRecord {
 // not stored in `cache`: an evicted or cleared record would leave its context in the worker until the process ends
 const contextRecords = new Map<string, ContextRecord>();
 
+const startedFiles = new WeakSet<object>();
+
 let lintedFiles = 0;
 
-// call once per linted file, idle is measured in linted files
-export function releaseIdleContexts(): void {
+// every rule calls this for every linted file, only the first call has an effect.
+// files are told apart by their ast because oxlint reuses one source code object for every file, but parses a new ast for every lint pass
+export function startLintedFile(ast: object): void {
+  if(startedFiles.has(ast)){
+    return;
+  }
+
+  startedFiles.add(ast);
   lintedFiles++;
 
+  cache.refresh();
+  releaseIdleContexts();
+}
+
+// the results cached for a released context stay valid, they are needed again if it is built again from unchanged files
+function releaseIdleContexts(): void {
   for(const [contextKey, record] of contextRecords){
-    const limit = IDLE_LINTED_FILES * 2 ** Math.min(record.rebuilds, MAX_IDLE_DOUBLINGS);
-
-    if(record.released || lintedFiles - record.lastUsedFile <= limit){
-      continue;
+    if(!record.released && lintedFiles - record.lastUsedFile > record.idleLimit){
+      record.released = true;
+      releaseContext(contextKey, record.major);
     }
-
-    // the results cached for the context stay valid, they are needed again if it is built again from unchanged files
-    record.released = true;
-    releaseContext(contextKey, record.major);
   }
 }
 
-export function markContextUsed(contextKey: string, major: number): void {
+// `sourceKey` identifies the cwd and options the context was resolved from.
+// when they resolve to a different context, the config, the tsconfig or the tailwind installation moved and the previous context is never used again.
+// it is released instead of being kept until the process ends. If other directories still share it, it is built again on their next use.
+export function markContextUsed(sourceKey: string, contextKey: string, major: number): void {
+  const previous = cache.get<{ contextKey: string; major: number; }>(sourceKey);
+
+  if(previous?.contextKey !== contextKey || previous.major !== major){
+    cache.set(sourceKey, { contextKey, major });
+
+    if(previous){
+      cache.delete(previous.contextKey);
+      contextRecords.delete(previous.contextKey);
+      releaseContext(previous.contextKey, previous.major);
+    }
+  }
+
   const record = contextRecords.get(contextKey);
 
   if(record){
     record.lastUsedFile = lintedFiles;
     record.major = major;
   } else {
-    contextRecords.set(contextKey, { lastUsedFile: lintedFiles, major, rebuilds: 0, released: false });
+    contextRecords.set(contextKey, { idleLimit: MIN_IDLE_LINTED_FILES, lastUsedFile: lintedFiles, major, released: false });
   }
-}
-
-// a released context that the worker answers with again had to be built again
-function markContextInWorker(contextKey: string): void {
-  const record = contextRecords.get(contextKey);
-
-  if(record?.released){
-    record.released = false;
-    record.rebuilds++;
-  }
-}
-
-// releases a context that is never used again, because its config resolves to a different context now
-export function dropContext(contextKey: string, major: number): void {
-  contextRecords.delete(contextKey);
-  releaseContext(contextKey, major);
 }
 
 // the context lives in the worker of the tailwind version that built it.
 // releasing it only frees memory, a worker that times out or a version that is no longer installed must not fail linting
 function releaseContext(contextKey: string, major: number): void {
   try {
-    createRunOperation({ version: { major } })("releaseTailwindContext", contextKey);
+    createSendOperation(major)(cache.refreshCount, "releaseTailwindContext", contextKey);
   } catch {}
 }
 
-export function createRunOperation(ctx: { version: Pick<Version, "major">; }): RunOperation {
-  const workerPath = resolve(import.meta.dirname, `./tailwind.async.worker.v${ctx.version.major}.js`);
-  const send = createSyncFn(workerPath, getWorkerOptions()) as SendOperation;
+function createSendOperation(major: number): SendOperation {
+  return createSyncFn(resolve(import.meta.dirname, `./tailwind.async.worker.v${major}.js`), getWorkerOptions()) as SendOperation;
+}
+
+export function createRunOperation(ctx: Context): RunOperation {
+  const send = createSendOperation(ctx.version.major);
 
   return (operation, ...args) => send(cache.refreshCount, operation, ...args);
 }
 
-export function getOrRunOperation<Result>(ctx: AsyncContext, key: string, run: () => OperationResponse<Result>): Result {
+// `keyParts` is everything besides the context that the result depends on
+export function getOrRunOperation<Result>(
+  ctx: AsyncContext,
+  name: string,
+  keyParts: readonly CacheKeyPart[],
+  run: () => OperationResponse<Result>
+): Result {
+  const key = cacheKey(name, ctx.contextKey, ...keyParts);
   const cached = cache.get<Result>(key);
 
   if(cached !== undefined){
@@ -103,8 +122,7 @@ export function getOrRunOperation<Result>(ctx: AsyncContext, key: string, run: (
 
   const { context, result } = run();
 
-  storeContext(ctx, context);
-  storeResult(ctx, key, result, context);
+  cache.set(key, result, storeContext(ctx, context));
 
   return result;
 }
@@ -138,8 +156,6 @@ export function getOrRunOperationPerClass<Value>(
   if(uncachedKeys.size > 0){
     const { context, result } = run([...uncachedKeys.keys()]);
 
-    storeContext(ctx, context);
-
     const entries: [key: string, value: Value][] = [];
 
     for(const [className, key] of uncachedKeys){
@@ -147,7 +163,7 @@ export function getOrRunOperationPerClass<Value>(
       entries.push([key, result[className]]);
     }
 
-    cache.setMany(entries, { dependencies: context ? [ctx.contextKey] : [] });
+    cache.setMany(entries, storeContext(ctx, context));
   }
 
   return values;
@@ -156,21 +172,26 @@ export function getOrRunOperationPerClass<Value>(
 // records the Tailwind CSS context the worker used together with the files it was built from.
 // results computed from it become stale as soon as one of these files changes, without a round trip to the worker.
 // a context that the worker built again from changed files has a new version, which makes the results computed from the previous one stale.
-export function storeContext(ctx: AsyncContext, context: TailwindContextInfo | undefined): void {
-  if(context){
-    markContextInWorker(ctx.contextKey);
+// returns the options to cache these results with.
+function storeContext({ contextKey }: AsyncContext, context: TailwindContextInfo | undefined): CacheOptions {
+  if(!context){
+    return {};
   }
 
-  if(!context || cache.get<string>(ctx.contextKey) === context.version){
-    return;
+  const record = contextRecords.get(contextKey);
+
+  // a released context that the worker answers with again had to be built again
+  if(record?.released){
+    record.released = false;
+    record.idleLimit = Math.min(record.idleLimit * 2, MAX_IDLE_LINTED_FILES);
   }
 
-  // the worker built the context again because a file changed, so the modification times
-  // memoized at the start of the linted file are outdated
-  cache.refresh();
-  cache.set(ctx.contextKey, context.version, { files: context.files });
-}
+  if(cache.get<string>(contextKey) !== context.version){
+    // the worker built the context again because a file changed, so the modification times
+    // memoized at the start of the linted file are outdated
+    cache.refresh();
+    cache.set(contextKey, context.version, { files: context.files });
+  }
 
-export function storeResult(ctx: AsyncContext, key: string, result: unknown, context: TailwindContextInfo | undefined): void {
-  cache.set(key, result, { dependencies: context ? [ctx.contextKey] : [] });
+  return { dependencies: [contextKey] };
 }

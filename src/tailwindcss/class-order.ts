@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -20,7 +19,7 @@ export function createGetClassOrder(ctx: Context): GetClassOrder {
 
   getClassOrder = (ctx, classes) => {
     // only the order is cached, the class names are already part of the key and are taken from the input
-    const order = getOrRunOperation(ctx, cacheKey("class-order", ctx.contextKey, ...classes), () => {
+    const order = getOrRunOperation(ctx, "class-order", classes, () => {
       const { context, result } = runOperation("getClassOrder", ctx, classes);
       const orderByClass = new Map(result);
       return { context, result: classes.map(className => orderByClass.get(className) ?? null) };

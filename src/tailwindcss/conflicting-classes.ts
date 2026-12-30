@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -27,7 +26,7 @@ export function createGetConflictingClasses(ctx: Context): GetConflictingClasses
   const runOperation = createRunOperation(ctx);
 
   getConflictingClasses = (ctx, classes) => ({
-    conflictingClasses: getOrRunOperation(ctx, cacheKey("conflicting-classes", ctx.contextKey, ...classes), () => runOperation("getConflictingClasses", ctx, classes)),
+    conflictingClasses: getOrRunOperation(ctx, "conflicting-classes", classes, () => runOperation("getConflictingClasses", ctx, classes)),
     warnings: ctx.warnings
   });
 

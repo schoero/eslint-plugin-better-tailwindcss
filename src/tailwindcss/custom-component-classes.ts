@@ -1,5 +1,4 @@
 import { createRunOperation, getOrRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
-import { cacheKey } from "better-tailwindcss:utils/cache.js";
 
 import type { Warning } from "better-tailwindcss:types/async.js";
 import type { Context } from "better-tailwindcss:types/rule.js";
@@ -19,7 +18,7 @@ export function createGetCustomComponentClasses(ctx: Context): GetCustomComponen
   const runOperation = createRunOperation(ctx);
 
   getCustomComponentClasses = ctx => ({
-    customComponentClasses: getOrRunOperation(ctx, cacheKey("custom-component-classes", ctx.contextKey), () => runOperation("getCustomComponentClasses", ctx)),
+    customComponentClasses: getOrRunOperation(ctx, "custom-component-classes", [], () => runOperation("getCustomComponentClasses", ctx)),
     warnings: ctx.warnings
   });
 

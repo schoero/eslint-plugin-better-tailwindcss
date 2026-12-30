@@ -25,10 +25,9 @@ import {
   getLiteralsBySvelteDirective
 } from "better-tailwindcss:parsers/svelte.js";
 import { getAttributesByVueStartTag, getLiteralsByVueAttribute } from "better-tailwindcss:parsers/vue.js";
-import { releaseIdleContexts } from "better-tailwindcss:tailwindcss/operation.js";
+import { startLintedFile } from "better-tailwindcss:tailwindcss/operation.js";
 import { SelectorKind } from "better-tailwindcss:types/rule.js";
 import { getLocByRange } from "better-tailwindcss:utils/ast.js";
-import { cache } from "better-tailwindcss:utils/cache.js";
 import { getTailwindPackage } from "better-tailwindcss:utils/tailwindcss.js";
 import { augmentMessageWithWarnings, escapeMessage } from "better-tailwindcss:utils/utils.js";
 import { removeDefaults } from "better-tailwindcss:utils/valibot.js";
@@ -67,8 +66,6 @@ import type {
   VariableSelector
 } from "better-tailwindcss:types/rule.js";
 
-
-const checkedFiles = new WeakSet<object>();
 
 export function createRule<
   const Name extends string,
@@ -187,13 +184,7 @@ export function createRule<
 
         eslintContext = ctx;
 
-        // files that cached values depend on are checked again once per linted file, all rules share the check.
-        // keyed by the ast because oxlint reuses one source code object for every file, but parses a new ast for every lint pass
-        if(!checkedFiles.has(ctx.sourceCode.ast)){
-          checkedFiles.add(ctx.sourceCode.ast);
-          cache.refresh();
-          releaseIdleContexts();
-        }
+        startLintedFile(ctx.sourceCode.ast);
 
         const options = getOptions();
 

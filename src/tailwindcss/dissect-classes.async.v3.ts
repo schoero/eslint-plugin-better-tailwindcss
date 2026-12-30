@@ -1,12 +1,10 @@
 import { segment } from "../async-utils/segment.js";
 import { getPrefix, getSeparator } from "./prefix.async.v3.js";
 
-import type { AsyncContext } from "../utils/context.js";
 import type { DissectedClass, DissectedClasses } from "./dissect-classes.js";
 
 
-export async function getDissectedClasses(ctx: AsyncContext, tailwindContext: any, classes: string[]): Promise<DissectedClasses> {
-
+export function getDissectedClasses(tailwindContext: any, classes: string[]): DissectedClasses {
   const prefix = getPrefix(tailwindContext);
   const separator = getSeparator(tailwindContext);
 

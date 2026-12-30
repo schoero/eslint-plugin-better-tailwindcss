@@ -1,12 +1,20 @@
-import { hash } from "node:crypto";
 import { resolve } from "node:path";
 import { constants, PerformanceObserver } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 
+import { runAsWorker } from "synckit";
+
 import { cache } from "./cache.js";
+import { hashModifiedTimes } from "./fs.js";
 
 import type { AsyncContext } from "../utils/context.js";
-import type { OperationHandlers, OperationResponse, Operations, TailwindContextInfo } from "./operations.js";
+import type {
+  OperationHandlers,
+  OperationResponse,
+  TailwindContextInfo,
+  WorkerOperationHandlers,
+  WorkerOperations
+} from "./operations.js";
 
 
 // records a file the context is built from. Call it before the file is read.
@@ -14,8 +22,7 @@ export type TrackFile = (path: string) => void;
 
 interface CachedTailwindContext<TailwindContext> {
   context: TailwindContext;
-  files: Record<string, number>;
-  version: string;
+  info: TailwindContextInfo;
 }
 
 // node reports the kind of a garbage collection in `detail`, which its types don't declare
@@ -25,11 +32,6 @@ interface GarbageCollectionEntry {
 
 // the worker handles one operation at a time, this is the context the current operation used
 let usedContext: TailwindContextInfo | undefined;
-
-let lastRefreshCount: number | undefined;
-
-// the contexts this thread holds, so that they can all be released when the heap runs full
-const contextKeys = new Set<string>();
 
 const MAX_HEAP_THRESHOLD = 512 * 1024 * 1024;
 
@@ -55,28 +57,25 @@ export async function loadTailwindContext<TailwindContext>(
 
     const context = await build(ctx, track);
 
-    cached = { context, files, version: getContextVersion(files) };
+    cached = { context, info: { files, version: getContextVersion(files) } };
 
     // most rules use the context, counting it against the capacity would only evict it and force a rebuild.
     // the ESLint thread releases it instead, see `releaseTailwindContext()`
     cache.set(ctx.contextKey, cached, { files, weight: 0 });
-    contextKeys.add(ctx.contextKey);
   }
 
-  usedContext = { files: cached.files, version: cached.version };
+  usedContext = cached.info;
 
   return cached.context;
 }
 
 // a context that is released and built again from unchanged files keeps its version, so the results the ESLint thread cached for it stay valid
 function getContextVersion(files: Record<string, number>): string {
-  const snapshot = Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1);
-  return hash("sha256", JSON.stringify(snapshot), "base64url");
+  return hashModifiedTimes(Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1));
 }
 
 // drops a context that the ESLint thread no longer needs, because its config resolves to a different context or because the last linted files didn't use it.
 export function releaseTailwindContext(contextKey: string): boolean {
-  contextKeys.delete(contextKey);
   return cache.delete(contextKey);
 }
 
@@ -92,17 +91,14 @@ export function releaseContextsOnHeapPressure(usedHeapSize: number, threshold: n
     return false;
   }
 
-  for(const contextKey of contextKeys){
-    cache.delete(contextKey);
-  }
-
-  contextKeys.clear();
+  // besides the contexts, the worker only caches resolvers, which are cheap to create again
+  cache.clear();
 
   return true;
 }
 
 // the heap is only checked after a major garbage collection, when it holds little more than what is still in use
-export function observeHeapPressure(): void {
+function observeHeapPressure(): void {
   const threshold = getHeapThreshold(getHeapStatistics().heap_size_limit);
 
   new PerformanceObserver(list => {
@@ -113,8 +109,15 @@ export function observeHeapPressure(): void {
 }
 
 // runs an operation in the worker and reports the context it used, so that the ESLint thread can cache the result.
-export function createOperationRunner(handlers: OperationHandlers) {
-  return async <Operation extends keyof Operations>(refreshCount: number, operation: Operation, ...args: Parameters<Operations[Operation]>): Promise<OperationResponse<ReturnType<Operations[Operation]>>> => {
+export function createOperationRunner(operationHandlers: OperationHandlers) {
+  const handlers: WorkerOperationHandlers = {
+    ...operationHandlers,
+    releaseTailwindContext: async contextKey => releaseTailwindContext(contextKey)
+  };
+
+  let lastRefreshCount: number | undefined;
+
+  return async <Operation extends keyof WorkerOperations>(refreshCount: number, operation: Operation, ...args: Parameters<WorkerOperations[Operation]>): Promise<OperationResponse<ReturnType<WorkerOperations[Operation]>>> => {
     // the ESLint thread checks the files once per linted file, checking them on every operation would stat every tracked file again
     if(refreshCount !== lastRefreshCount){
       lastRefreshCount = refreshCount;
@@ -123,8 +126,13 @@ export function createOperationRunner(handlers: OperationHandlers) {
 
     usedContext = undefined;
 
-    const result = await (handlers[operation] as (...args: Parameters<Operations[Operation]>) => Promise<ReturnType<Operations[Operation]>>)(...args);
+    const result = await handlers[operation](...args);
 
     return { context: usedContext, result };
   };
+}
+
+export function runTailwindWorker(handlers: OperationHandlers): void {
+  observeHeapPressure();
+  runAsWorker(createOperationRunner(handlers));
 }

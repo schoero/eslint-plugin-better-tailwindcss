@@ -18,6 +18,10 @@ export interface Operations {
   getPrefix: (ctx: AsyncContext) => { prefix: Prefix; separator: Separator; suffix: Suffix; };
   getUnknownClasses: (ctx: AsyncContext, classes: string[]) => UnknownClass[];
   getVariantOrder: (ctx: AsyncContext, classes: string[]) => VariantOrder;
+}
+
+// what the worker of every Tailwind CSS version handles in addition to the operations of its version.
+export interface WorkerOperations extends Operations {
   releaseTailwindContext: (contextKey: string) => boolean;
 }
 
@@ -36,11 +40,14 @@ export interface OperationResponse<Result> {
 }
 
 // mapped type variant that enables correlated generic dispatch https://github.com/microsoft/TypeScript/issues/30581
-export type OperationHandlers = {
-  [Operation in keyof Operations]: (...args: Parameters<Operations[Operation]>) => Promise<ReturnType<Operations[Operation]>>;
+type Handlers<AllOperations extends Record<keyof AllOperations, (...args: any[]) => unknown>> = {
+  [Operation in keyof AllOperations]: (...args: Parameters<AllOperations[Operation]>) => Promise<ReturnType<AllOperations[Operation]>>;
 };
+
+export type OperationHandlers = Handlers<Operations>;
+export type WorkerOperationHandlers = Handlers<WorkerOperations>;
 
 export type RunOperation = <Operation extends keyof Operations>(operation: Operation, ...args: Parameters<Operations[Operation]>) => OperationResponse<ReturnType<Operations[Operation]>>;
 
 // what is sent to the worker. `refreshCount` is the refresh count of the ESLint thread's cache when the operation was sent.
-export type SendOperation = <Operation extends keyof Operations>(refreshCount: number, operation: Operation, ...args: Parameters<Operations[Operation]>) => OperationResponse<ReturnType<Operations[Operation]>>;
+export type SendOperation = <Operation extends keyof WorkerOperations>(refreshCount: number, operation: Operation, ...args: Parameters<WorkerOperations[Operation]>) => OperationResponse<ReturnType<WorkerOperations[Operation]>>;

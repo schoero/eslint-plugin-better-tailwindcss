@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
@@ -23,4 +24,8 @@ export function findPathRecursive(cwd: string, startDirectory: string, entries: 
 
     resolvedPaths.push(parentPath);
   }
+}
+
+export function hashModifiedTimes(files: (readonly [path: string, modified: number])[]): string {
+  return hash("sha256", JSON.stringify(files), "base64url");
 }

@@ -1,10 +1,10 @@
-import { hash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, isAbsolute, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { cache } from "./cache.js";
+import { hashModifiedTimes } from "./fs.js";
 import { RELOAD_PARAM, resolveSync } from "./reload-hook.js";
 import { resolveJs } from "./resolvers.js";
 
@@ -55,8 +55,7 @@ function getDefaultExport(module: { default?: unknown; }): unknown {
 
 // node keeps every version of a module until the process ends, so unchanged files have to keep their url when a context is built again
 function getFilesVersion(files: Set<string>): string {
-  const snapshot = [...files].map(file => [file, cache.modified(file)]);
-  return hash("sha256", JSON.stringify(snapshot), "base64url");
+  return hashModifiedTimes([...files].map(file => [file, cache.modified(file)]));
 }
 
 // the file itself and the files it imports. Installed packages that are imported by name are skipped, they only change when they are installed again.

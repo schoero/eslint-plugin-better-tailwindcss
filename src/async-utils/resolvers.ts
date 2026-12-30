@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { dirname, isAbsolute, relative, sep } from "node:path";
 
 import enhancedResolve from "enhanced-resolve";
 
@@ -27,8 +28,9 @@ const getCJSResolver = (ctx: AsyncContext | undefined) => withCache("cjs-resolve
   useSyncFileSystemCalls: true
 }));
 
-const getCSSResolver = (ctx: AsyncContext | undefined) => withCache("css-resolver", ctx?.tsconfigPath, () => enhancedResolve.ResolverFactory.createResolver({
+const getCSSResolver = (ctx: AsyncContext | undefined, tsconfigOnly = false) => withCache(tsconfigOnly ? "css-tsconfig-resolver" : "css-resolver", ctx?.tsconfigPath, () => enhancedResolve.ResolverFactory.createResolver({
   conditionNames: ["style"],
+  ...tsconfigOnly && { exportsFields: [], importsFields: [], modules: [] },
   extensions: [".css"],
   fileSystem,
   mainFields: ["style"],
@@ -64,6 +66,23 @@ export function resolveCss(ctxOrPath: AsyncContext | string | undefined, pathOrC
   const ctx = typeof ctxOrPath === "object" ? ctxOrPath : undefined;
   const path = typeof ctxOrPath === "string" ? ctxOrPath : pathOrCwd;
   const cwd = (typeof ctxOrPath === "object" ? cwdOrUndefined : pathOrCwd)!;
+
+  if(ctx?.tsconfigPath && cwd && !isAbsolute(path) && !path.startsWith(".")){
+    const configDirectory = dirname(ctx.tsconfigPath);
+    const importer = relative(configDirectory, cwd);
+
+    if(importer === ".." || importer.startsWith(`..${sep}`) || isAbsolute(importer)){
+      // enhanced-resolve only applies tsconfig paths to requests inside its directory.
+      // Look up mappings there before resolving package imports from the stylesheet.
+      try {
+        const resolved = getCSSResolver(ctx, true).resolveSync({}, configDirectory, path);
+
+        if(resolved){
+          return resolved;
+        }
+      } catch {}
+    }
+  }
 
   try {
     return getCSSResolver(ctx).resolveSync({}, cwd, path) || path;

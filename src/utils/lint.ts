@@ -23,7 +23,7 @@ export function lintClasses<
                 data: DataAndId["data"];
                 id: DataAndId["id"];
                 fix?: string;
-                group?: string[];
+                group?: string;
                 message?: undefined;
                 warnings?: (Warning | undefined)[];
               }
@@ -41,7 +41,7 @@ export function lintClasses<
       | {
         message: string;
         fix?: string;
-        group?: string[];
+        group?: string;
         warnings?: (Warning | undefined)[];
       }
 ): void {
@@ -53,8 +53,7 @@ export function lintClasses<
 
   const fixedClasses = [...classChunks];
 
-  const fixes: { className: string; range: [number, number]; text: string; }[] = [];
-  const reports: (() => void)[] = [];
+  const results: { className: string; range: [number, number]; result: ReturnType<typeof report> & object; }[] = [];
 
   for(let classIndex = 0, stringIndex = 0; classIndex < classChunks.length; classIndex++){
 
@@ -86,28 +85,39 @@ export function lintClasses<
       literalStart + endIndex + (literal.openingQuote?.length ?? 0) + (literal.closingBraces?.length ?? 0)
     ];
 
-    const { fix, group } = result;
-
-    if(fix !== undefined){
-      fixedClasses[classIndex] = fix;
-      fixes.push({ className, range, text: fix });
+    if(result.fix !== undefined){
+      fixedClasses[classIndex] = result.fix;
     }
 
-    reports.push(() => ctx.report({
+    results.push({ className, range, result });
+
+  }
+
+  // Reported in a second pass because a group can contain classes that come later in the literal.
+  for(const { className, range, result } of results){
+
+    const { fix, group } = result;
+
+    // ESLint skips a fix that touches another one. If every class of a group only had its own fix, some of them could
+    // be skipped and the remaining ones would leave the group half fixed.
+    const combinedFix = group === undefined
+      ? fix
+      : results.flatMap(({ range, result }) => {
+        return result.group === group && result.fix !== undefined
+          ? [{ range, text: result.fix }]
+          : [];
+      });
+
+    ctx.report({
       message: `Expected ${className} to be ${fix ?? ""}.`,
       range,
       ..."warnings" in result && { warnings: result.warnings },
       ..."data" in result && { data: result.data },
       ..."message" in result && { id: undefined, message: result.message },
       ..."id" in result && { id: result.id, message: undefined },
-      // ESLint skips a fix that touches another one. If every class of a group had its own fix, some of them could be
-      // skipped and the remaining ones would leave the group half fixed.
-      ...fix !== undefined && { fix: group ? fixes.filter(({ className }) => group.includes(className)) : fix }
-    }));
+      ...fix !== undefined && { fix: combinedFix }
+    });
 
   }
-
-  // a group can contain classes that come later in the literal
-  reports.forEach(report => report());
 
 }

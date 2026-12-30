@@ -659,6 +659,30 @@ describe(enforceShorthandClasses.name, () => {
     );
   });
 
+  it("should not mix the fixes of overlapping shorthand groups", () => {
+    lint(
+      enforceShorthandClasses,
+      {
+        invalid: [
+          {
+            angular: `<img class="rounded-bl-lg rounded-tl-lg rounded-tr-lg" />`,
+            angularOutput: `<img class="rounded-l-lg rounded-t-lg " />`,
+            html: `<img class="rounded-bl-lg rounded-tl-lg rounded-tr-lg" />`,
+            htmlOutput: `<img class="rounded-l-lg rounded-t-lg " />`,
+            jsx: `() => <img class="rounded-bl-lg rounded-tl-lg rounded-tr-lg" />`,
+            jsxOutput: `() => <img class="rounded-l-lg rounded-t-lg " />`,
+            svelte: `<img class="rounded-bl-lg rounded-tl-lg rounded-tr-lg" />`,
+            svelteOutput: `<img class="rounded-l-lg rounded-t-lg " />`,
+            vue: `<template><img class="rounded-bl-lg rounded-tl-lg rounded-tr-lg" /></template>`,
+            vueOutput: `<template><img class="rounded-l-lg rounded-t-lg " /></template>`,
+
+            errors: 3
+          }
+        ]
+      }
+    );
+  });
+
   it("should not lose classes when the fix of another rule touches one of the longhand classes", async () => {
     const output = await eslint(`() => <img class=" w-4 h-4 flex" />`, [{
       ...TEST_SYNTAXES.jsx,

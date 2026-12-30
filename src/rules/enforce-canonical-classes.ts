@@ -119,7 +119,7 @@ function lintLiterals(ctx: Context<typeof enforceCanonicalClasses>, literals: Li
           fix: className === canonicalClass.input[0]
             ? canonicalClass.output
             : "",
-          group: canonicalClass.input,
+          group: canonicalClass.output,
           id: "multiple",
           warnings
         } as const;

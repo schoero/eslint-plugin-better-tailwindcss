@@ -1,5 +1,4 @@
-import { runAsWorker } from "synckit";
-
+import { runTailwindWorker } from "../async-utils/tailwind-context.js";
 import { getCanonicalClasses } from "./canonical-classes.async.v4.js";
 import { getClassOrder } from "./class-order.async.v4.js";
 import { getConflictingClasses } from "./conflicting-classes.async.v4.js";
@@ -10,61 +9,21 @@ import { getPrefix, getSeparator, getSuffix } from "./prefix.async.v4.js";
 import { getUnknownClasses } from "./unknown-classes.async.v4.js";
 import { getVariantOrder } from "./variant-order.async.v4.js";
 
-import type { OperationHandlers, Operations } from "../async-utils/operations.js";
 
-
-const handlers: OperationHandlers = {
-  getCanonicalClasses: async (ctx, classes, options) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const canonicalClasses = getCanonicalClasses(tailwindContext, classes, options);
-
-    return { canonicalClasses, warnings: ctx.warnings };
-  },
-  getClassOrder: async (ctx, classes) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const classOrder = getClassOrder(tailwindContext, classes);
-
-    return { classOrder, warnings: ctx.warnings };
-  },
-  getConflictingClasses: async (ctx, classes) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const conflictingClasses = await getConflictingClasses(tailwindContext, classes);
-
-    return { conflictingClasses, warnings: ctx.warnings };
-  },
+runTailwindWorker({
+  getCanonicalClasses: async (ctx, classes, options) => getCanonicalClasses(await createTailwindContext(ctx), classes, options),
+  getClassOrder: async (ctx, classes) => getClassOrder(await createTailwindContext(ctx), classes),
+  getConflictingClasses: async (ctx, classes) => getConflictingClasses(await createTailwindContext(ctx), classes),
   getCustomComponentClasses: async ctx => {
-    const customComponentClasses = await getCustomComponentClasses(ctx);
-
-    return { customComponentClasses, warnings: ctx.warnings };
+    // the result is derived from the same css files as the context, which tracks them
+    await createTailwindContext(ctx);
+    return getCustomComponentClasses(ctx);
   },
-  getDissectedClasses: async (ctx, classes) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const dissectedClasses = getDissectedClasses(tailwindContext, classes);
-
-    return { dissectedClasses, warnings: ctx.warnings };
-  },
+  getDissectedClasses: async (ctx, classes) => getDissectedClasses(await createTailwindContext(ctx), classes),
   getPrefix: async ctx => {
     const tailwindContext = await createTailwindContext(ctx);
-    const prefix = getPrefix(tailwindContext);
-    const suffix = getSuffix(tailwindContext);
-    const separator = getSeparator(tailwindContext);
-
-    return { prefix, separator, suffix, warnings: ctx.warnings };
+    return { prefix: getPrefix(tailwindContext), separator: getSeparator(tailwindContext), suffix: getSuffix(tailwindContext) };
   },
-  getUnknownClasses: async (ctx, classes) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const unknownClasses = getUnknownClasses(tailwindContext, classes);
-
-    return { unknownClasses, warnings: ctx.warnings };
-  },
-  getVariantOrder: async (ctx, classes) => {
-    const tailwindContext = await createTailwindContext(ctx);
-    const variantOrder = getVariantOrder(tailwindContext, classes);
-
-    return { variantOrder, warnings: ctx.warnings };
-  }
-};
-
-runAsWorker(async <Operation extends keyof Operations>(operation: Operation, ...args: Parameters<Operations[Operation]>) => {
-  return handlers[operation](...args);
+  getUnknownClasses: async (ctx, classes) => getUnknownClasses(await createTailwindContext(ctx), classes),
+  getVariantOrder: async (ctx, classes) => getVariantOrder(await createTailwindContext(ctx), classes)
 });

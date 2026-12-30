@@ -67,6 +67,14 @@ jobs:
         working-directory: pr
         run: npm run bench -- --reporter=json --outputFile=../bench-pr.json
 
+      # main runs the benchmarks of the PR, so that both sides lint the same generated project.
+      # the plugin still comes from main's build, the benchmarks import it through the package name
+      - name: Use the benchmarks of the PR for main
+        run: |
+          rm -rf base/tests/bench
+          cp -R pr/tests/bench base/tests/bench
+          cp pr/tests/utils/project.ts base/tests/utils/project.ts
+
       - name: Run bench (main)
         working-directory: base
         run: npm run bench -- --reporter=json --outputFile=../bench-main.json

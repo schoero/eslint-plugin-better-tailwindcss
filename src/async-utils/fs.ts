@@ -1,4 +1,5 @@
-import { existsSync, statSync } from "node:fs";
+import { hash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
 
@@ -25,11 +26,6 @@ export function findPathRecursive(cwd: string, startDirectory: string, entries: 
   }
 }
 
-export function getModifiedDate(filePath: string): Date {
-  try {
-    const stats = statSync(filePath);
-    return stats.mtime;
-  } catch {
-    return new Date();
-  }
+export function hashModifiedTimes(files: (readonly [path: string, modified: number])[]): string {
+  return hash("sha256", JSON.stringify(files), "base64url");
 }

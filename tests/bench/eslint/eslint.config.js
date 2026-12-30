@@ -13,5 +13,10 @@ export default {
         jsx: true
       }
     }
+  },
+  settings: {
+    "better-tailwindcss": {
+      entryPoint: "src/app.css"
+    }
   }
 };

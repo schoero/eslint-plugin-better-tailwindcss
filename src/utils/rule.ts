@@ -60,7 +60,6 @@ import type {
   Context,
   CreateRuleOptions,
   ESLintRule,
-  Fix,
   JsonSchema,
   RuleCategory,
   RuleContext,
@@ -279,7 +278,7 @@ export function createRule<
   } satisfies ESLintRule<Name, Messages, Options, Category, Recommended>;
 }
 
-function applyFix(fixer: Rule.RuleFixer, range: [number, number], fix: Fix) {
+function applyFix(fixer: Rule.RuleFixer, range: [number, number], fix: Rule.Fix[] | string) {
   return typeof fix === "string"
     ? fixer.replaceTextRange(range, fix)
     : fix.map(({ range, text }) => fixer.replaceTextRange(range, text));

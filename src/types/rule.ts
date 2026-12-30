@@ -1,4 +1,4 @@
-import type { JSRuleDefinition } from "eslint";
+import type { JSRuleDefinition, Rule } from "eslint";
 import type { BaseIssue, BaseSchema, Default, InferOutput, OptionalSchema, StrictObjectSchema } from "valibot";
 
 import type { CommonOptions } from "better-tailwindcss:options/descriptions.js";
@@ -184,9 +184,6 @@ export interface ESLintRule<
   get options(): Options;
 }
 
-/** The replacement text for the reported range or multiple replacements that are only applied together. */
-export type Fix = { range: [number, number]; text: string; }[] | string;
-
 export interface RuleContext<
   Messages extends Record<string, string> | undefined,
   Options extends Record<string, any>
@@ -213,7 +210,7 @@ export interface RuleContext<
                     : Data
                   : never;
                 id: MsgId;
-                fix?: Fix;
+                fix?: Rule.Fix[] | string;
                 warnings?: (Warning | undefined)[] | undefined;
               }
               : never
@@ -221,7 +218,7 @@ export interface RuleContext<
           : never
         )
       | {
-        fix?: Fix;
+        fix?: Rule.Fix[] | string;
         message?: string;
         warnings?: (Warning<Options> | undefined)[] | undefined;
       }

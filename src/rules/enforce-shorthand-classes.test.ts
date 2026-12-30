@@ -67,6 +67,30 @@ describe(enforceShorthandClasses.name, () => {
     );
   });
 
+  it("should collapse classes of the variants before and after a variant with differing classes", () => {
+    lint(
+      enforceShorthandClasses,
+      {
+        invalid: [
+          {
+            angular: `<img class="pt-1 pb-1 hover:pt-1 hover:pb-2 focus:pt-3 focus:pb-3" />`,
+            angularOutput: `<img class="py-1  hover:pt-1 hover:pb-2 focus:py-3 " />`,
+            html: `<img class="pt-1 pb-1 hover:pt-1 hover:pb-2 focus:pt-3 focus:pb-3" />`,
+            htmlOutput: `<img class="py-1  hover:pt-1 hover:pb-2 focus:py-3 " />`,
+            jsx: `() => <img class="pt-1 pb-1 hover:pt-1 hover:pb-2 focus:pt-3 focus:pb-3" />`,
+            jsxOutput: `() => <img class="py-1  hover:pt-1 hover:pb-2 focus:py-3 " />`,
+            svelte: `<img class="pt-1 pb-1 hover:pt-1 hover:pb-2 focus:pt-3 focus:pb-3" />`,
+            svelteOutput: `<img class="py-1  hover:pt-1 hover:pb-2 focus:py-3 " />`,
+            vue: `<template><img class="pt-1 pb-1 hover:pt-1 hover:pb-2 focus:pt-3 focus:pb-3" /></template>`,
+            vueOutput: `<template><img class="py-1  hover:pt-1 hover:pb-2 focus:py-3 " /></template>`,
+
+            errors: 4
+          }
+        ]
+      }
+    );
+  });
+
   it("should not combine axes when the class without an axis sets another property", () => {
     lint(
       enforceShorthandClasses,

@@ -188,7 +188,7 @@ function getShorthands(ctx: Context<typeof enforceShorthandClasses>, dissectedCl
 
     const possibleShorthandClasses: [longhands: DissectedClass[], shorthands: string[]][] = [];
 
-    shorthandLoop: for(const [patterns, substitutes] of sortedShorthandGroup){
+    for(const [patterns, substitutes] of sortedShorthandGroup){
 
       const groupedByVariants = Object.values(dissectedClasses).reduce<Record<string, DissectedClass[]>>((acc, dissectedClass) => {
         const variants = dissectedClass.variants?.join(dissectedClass.separator) ?? "";
@@ -199,7 +199,7 @@ function getShorthands(ctx: Context<typeof enforceShorthandClasses>, dissectedCl
         return acc;
       }, {});
 
-      for(const variantGroup in groupedByVariants){
+      variantLoop: for(const variantGroup in groupedByVariants){
 
         const longhands: DissectedClass[] = [];
         const groups: string[] = [];
@@ -223,7 +223,7 @@ function getShorthands(ctx: Context<typeof enforceShorthandClasses>, dissectedCl
               }
 
               if(groups[m] !== match[m]){
-                continue shorthandLoop;
+                continue variantLoop;
               }
             }
 

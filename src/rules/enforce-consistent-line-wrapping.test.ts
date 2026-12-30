@@ -807,6 +807,188 @@ describe(enforceConsistentLineWrapping.name, () => {
 
   });
 
+  it("should convert a quoted string to a template literal wherever it gets wrapped", () => {
+
+    const wrapped = "`\n  aa bb\n`";
+
+    lint(
+      enforceConsistentLineWrapping,
+      {
+        invalid: [
+          {
+            jsx: `const classes = "aa bb " + x;`,
+            jsxOutput: `const classes = ${wrapped} + x;`,
+            svelte: `<script>const classes = "aa bb " + x;</script>`,
+            svelteOutput: `<script>const classes = ${wrapped} + x;</script>`,
+            vue: `<script>const classes = "aa bb " + x;</script>`,
+            vueOutput: `<script>const classes = ${wrapped} + x;</script>`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            tsx: `const classes = "aa bb" as const;`,
+            tsxOutput: `const classes = ${wrapped} as const;`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            tsx: `const classes = "aa bb" satisfies string;`,
+            tsxOutput: `const classes = ${wrapped} satisfies string;`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `let y; const classes = (y = "aa bb");`,
+            jsxOutput: `let y; const classes = (y = ${wrapped});`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `() => <img class={"aa bb " + x} />`,
+            jsxOutput: `() => <img class={${wrapped} + x} />`,
+            svelte: `<img class={"aa bb " + x} />`,
+            svelteOutput: `<img class={${wrapped} + x} />`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            vue: `<template><img :class="'aa bb'" /></template>`,
+            vueOutput: `<template><img :class="${wrapped}" /></template>`,
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          }
+        ]
+      }
+    );
+
+  });
+
+  it("should escape `${` and backticks when converting a quoted string to a template literal", () => {
+
+    lint(
+      enforceConsistentLineWrapping,
+      {
+        invalid: [
+          {
+            jsx: "const classes = \"a-${x} b\\\\`c\";",
+            jsxOutput: "const classes = `\n  a-\\${x}\n  b\\\\\\`c\n`;",
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: "const classes = \"aaaa-\\` bbbb\";",
+            jsxOutput: "const classes = `\n  aaaa-\\`\n  bbbb\n`;",
+
+            errors: 1,
+            options: [{ printWidth: 10 }]
+          }
+        ]
+      }
+    );
+
+  });
+
+  it("should not merge concatenated classes by adding or removing whitespace", () => {
+
+    lint(
+      enforceConsistentLineWrapping,
+      {
+        invalid: [
+          {
+            jsx: "const classes = `\n  aa bb\n` + \" cc\";",
+            jsxOutput: "const classes = `aa bb` + \" cc\";",
+
+            errors: 1
+          },
+          {
+            jsx: "const classes = `\n  aa\n` + `\n  bb`;",
+            jsxOutput: "const classes = `aa` + `\n  bb`;",
+
+            errors: 1
+          }
+        ],
+        valid: [
+          {
+            jsx: `const classes = "aa bb" + x;`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `const classes = x + "aa bb";`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: "const classes = `aa bb` + x;",
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: "const classes = `\n  aa bb\n` + x;"
+          },
+          {
+            jsx: "const classes = x + `\n  aa\n`;"
+          }
+        ]
+      }
+    );
+
+  });
+
+  it("should not wrap where a template literal is not allowed", () => {
+
+    lint(
+      enforceConsistentLineWrapping,
+      {
+        valid: [
+          {
+            jsx: `const classes = class { "aa bb cc" = 1 };`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `let y; const classes = ({ "aa bb cc": y } = x);`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            tsx: `const classes = x as "aa bb cc";`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            tsx: `const classes = x as { "aa bb cc": string };`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            tsx: `const classes = x as import("aa bb cc").Type;`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `const classes = await import("./aa/bb.css");`,
+
+            options: [{ printWidth: 10 }]
+          },
+          {
+            jsx: `const classes = new URL("./aa/bb.css", import.meta.url);`,
+
+            options: [{ printWidth: 10 }]
+          }
+        ]
+      }
+    );
+
+  });
+
   it("should be possible to change the lineBreakStyle to windows", () => {
 
     const dirty = " a b c d e f g h ";

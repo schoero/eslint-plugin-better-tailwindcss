@@ -57,21 +57,8 @@ function lintLiterals(ctx: Context<typeof noUnnecessaryWhitespace>, literals: Li
 
       const [literalStart] = literal.range;
 
-      const keepLeadingWhitespace = literal.leftLiterals?.some(leftLiteral => {
-        return (
-          leftLiteral.content.length &&
-          !leftLiteral.trailingWhitespace?.length && leftLiteral.openingBraces ||
-          !leftLiteral.openingBraces
-        );
-      });
-
-      const keepTrailingWhitespace = literal.rightLiterals?.some(rightLiteral => {
-        return (
-          rightLiteral.content.length &&
-          !rightLiteral.leadingWhitespace?.length && rightLiteral.closingBraces ||
-          !rightLiteral.closingBraces
-        );
-      });
+      const keepLeadingWhitespace = isLeadingWhitespaceNecessary(literal);
+      const keepTrailingWhitespace = isTrailingWhitespaceNecessary(literal);
 
       if(classChunks.length === 0 && !literal.closingBraces && !literal.openingBraces){
         if(keepLeadingWhitespace || keepTrailingWhitespace){
@@ -152,12 +139,12 @@ function lintLiterals(ctx: Context<typeof noUnnecessaryWhitespace>, literals: Li
 
       // leading or trailing whitespace
       if(isFirstChunk || isLastChunk){
-        const keepCurrentWhitespace =
-          classChunks.length > 0 &&
-          (
-            isFirstChunk && keepLeadingWhitespace ||
-            isLastChunk && keepTrailingWhitespace
-          );
+        const hasLeftNeighbor = literal.closingBraces !== undefined || keepLeadingWhitespace;
+        const hasRightNeighbor = literal.openingBraces !== undefined || keepTrailingWhitespace;
+
+        const keepCurrentWhitespace = classChunks.length === 0
+          ? hasLeftNeighbor && hasRightNeighbor
+          : isFirstChunk && keepLeadingWhitespace || isLastChunk && keepTrailingWhitespace;
 
         if(keepCurrentWhitespace){
           if(whitespace.length <= 1){
@@ -195,4 +182,60 @@ function lintLiterals(ctx: Context<typeof noUnnecessaryWhitespace>, literals: Li
 
   }
 
+}
+
+function isLeadingWhitespaceNecessary(literal: Literal): boolean {
+  if(literal.hasDynamicLeftNeighbor){
+    return true;
+  }
+
+  if(literal.leftLiterals === undefined){
+    return false;
+  }
+
+  const requiresLeadingWhitespace = literal.leftLiterals.some(leftLiteral => {
+    if(!leftLiteral.openingBraces){
+      return true;
+    }
+
+    if(!leftLiteral.content.length){
+      return isLeadingWhitespaceNecessary(leftLiteral);
+    }
+
+    if(leftLiteral.trailingWhitespace?.length){
+      return false;
+    }
+
+    return true;
+  });
+
+  return requiresLeadingWhitespace;
+}
+
+function isTrailingWhitespaceNecessary(literal: Literal): boolean {
+  if(literal.hasDynamicRightNeighbor){
+    return true;
+  }
+
+  if(literal.rightLiterals === undefined){
+    return false;
+  }
+
+  const requiresTrailingWhitespace = literal.rightLiterals.some(rightLiteral => {
+    if(!rightLiteral.closingBraces){
+      return true;
+    }
+
+    if(!rightLiteral.content.length){
+      return isTrailingWhitespaceNecessary(rightLiteral);
+    }
+
+    if(rightLiteral.leadingWhitespace?.length){
+      return false;
+    }
+
+    return true;
+  });
+
+  return requiresTrailingWhitespace;
 }

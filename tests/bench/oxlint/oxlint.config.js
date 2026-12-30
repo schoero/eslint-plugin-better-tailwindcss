@@ -11,5 +11,10 @@ export default defineConfig({
     rules: {
       ...eslintPluginBetterTailwindcss.configs.recommended.rules
     }
-  }]
+  }],
+  settings: {
+    "better-tailwindcss": {
+      entryPoint: "src/app.css"
+    }
+  }
 });

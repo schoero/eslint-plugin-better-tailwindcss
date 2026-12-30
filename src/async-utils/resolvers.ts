@@ -4,8 +4,6 @@ import enhancedResolve from "enhanced-resolve";
 
 import { cache, cacheKey } from "./cache.js";
 
-import type { AsyncContext } from "../utils/context.js";
-
 
 type Resolver = ReturnType<typeof enhancedResolve.ResolverFactory.createResolver>;
 
@@ -18,22 +16,18 @@ interface ResolverOptions {
 // resolved paths are cached by the callers, so the resolvers use the file system directly
 // instead of keeping a second cache of their own
 function createCachedResolver(name: string, { conditionNames, extensions, mainFields }: ResolverOptions) {
-  return (ctx: AsyncContext | undefined): Resolver => {
-    const tsconfigPath = ctx?.tsconfigPath;
-
-    return cache.getOrCreate(
-      cacheKey("resolver", name, tsconfigPath),
-      () => enhancedResolve.ResolverFactory.createResolver({
-        conditionNames,
-        extensions,
-        fileSystem: fs,
-        mainFields,
-        tsconfig: tsconfigPath ?? false,
-        useSyncFileSystemCalls: true
-      }),
-      { files: tsconfigPath ? [tsconfigPath] : [] }
-    );
-  };
+  return (tsconfigPath: string | undefined): Resolver => cache.getOrCreate(
+    cacheKey("resolver", name, tsconfigPath),
+    () => enhancedResolve.ResolverFactory.createResolver({
+      conditionNames,
+      extensions,
+      fileSystem: fs,
+      mainFields,
+      tsconfig: tsconfigPath ?? false,
+      useSyncFileSystemCalls: true
+    }),
+    { files: tsconfigPath ? [tsconfigPath] : [] }
+  );
 }
 
 const getESMResolver = createCachedResolver("esm", { conditionNames: ["node", "import"], extensions: [".mjs", ".js"], mainFields: ["module"] });
@@ -48,29 +42,17 @@ const jsonResolver = enhancedResolve.ResolverFactory.createResolver({
 });
 
 
-export function resolveJs(path: string, cwd: string): string;
-export function resolveJs(ctx: AsyncContext, path: string, cwd?: string): string;
-export function resolveJs(ctxOrPath: AsyncContext | string | undefined, pathOrCwd: string, cwdOrUndefined?: string): string {
-  const ctx = typeof ctxOrPath === "object" ? ctxOrPath : undefined;
-  const path = typeof ctxOrPath === "string" ? ctxOrPath : pathOrCwd;
-  const cwd = (typeof ctxOrPath === "object" ? cwdOrUndefined : pathOrCwd)!;
-
+export function resolveJs(path: string, cwd: string, tsconfigPath?: string): string {
   try {
-    return getESMResolver(ctx).resolveSync({}, cwd, path) || path;
+    return getESMResolver(tsconfigPath).resolveSync({}, cwd, path) || path;
   } catch {
-    return getCJSResolver(ctx).resolveSync({}, cwd, path) || path;
+    return getCJSResolver(tsconfigPath).resolveSync({}, cwd, path) || path;
   }
 }
 
-export function resolveCss(path: string, cwd: string): string | undefined;
-export function resolveCss(ctx: AsyncContext, path: string, cwd?: string): string | undefined;
-export function resolveCss(ctxOrPath: AsyncContext | string | undefined, pathOrCwd: string, cwdOrUndefined?: string): string | undefined {
-  const ctx = typeof ctxOrPath === "object" ? ctxOrPath : undefined;
-  const path = typeof ctxOrPath === "string" ? ctxOrPath : pathOrCwd;
-  const cwd = (typeof ctxOrPath === "object" ? cwdOrUndefined : pathOrCwd)!;
-
+export function resolveCss(path: string, cwd: string, tsconfigPath?: string): string | undefined {
   try {
-    return getCSSResolver(ctx).resolveSync({}, cwd, path) || undefined;
+    return getCSSResolver(tsconfigPath).resolveSync({}, cwd, path) || undefined;
   } catch {}
 }
 

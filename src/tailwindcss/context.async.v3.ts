@@ -16,7 +16,7 @@ async function buildTailwindContext(ctx: AsyncContext, track: TrackFile) {
   const config = resolveConfig(
     ctx.tailwindConfigPath === "default"
       ? defaultConfig
-      : await loadModule(ctx, ctx.tailwindConfigPath, track)
+      : await loadModule(ctx.tailwindConfigPath, track, ctx.tsconfigPath)
   );
 
   return setupContextUtils.createContext?.(config) ?? setupContextUtils.default?.createContext?.(config);

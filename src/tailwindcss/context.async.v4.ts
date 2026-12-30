@@ -14,7 +14,7 @@ export const createTailwindContext = async (ctx: AsyncContext) => loadTailwindCo
 
 async function buildTailwindContext(ctx: AsyncContext, track: TrackFile) {
   const importBasePath = dirname(ctx.tailwindConfigPath);
-  const tailwindPath = resolveJs(ctx, "tailwindcss", importBasePath);
+  const tailwindPath = resolveJs("tailwindcss", importBasePath, ctx.tsconfigPath);
 
   // eslint-disable-next-line eslint-plugin-typescript/naming-convention
   const { __unstable__loadDesignSystem } = await import(normalize(tailwindPath));
@@ -26,23 +26,14 @@ async function buildTailwindContext(ctx: AsyncContext, track: TrackFile) {
   // usable by the rest of the plugin
   const design = await __unstable__loadDesignSystem(css, {
     base: importBasePath,
-    loadModule: createLoader(ctx, track, {
-      filepath: ctx.tailwindConfigPath,
-      legacy: false,
-      onError: (id, err, resourceType) => {
-        console.error(`Unable to load ${resourceType}: ${id}`, err);
-
-        if(resourceType === "config"){
-          return {};
-        } else if(resourceType === "plugin"){
-          return () => {};
-        }
-      }
+    loadModule: async (id: string, base: string, resourceType: string) => ({
+      base,
+      module: await loadResource(ctx, track, id, base, resourceType)
     }),
 
     loadStylesheet: async (id: string, base: string) => {
       try {
-        const resolved = resolveCss(ctx, id, base);
+        const resolved = resolveCss(id, base, ctx.tsconfigPath);
 
         if(!resolved){
           return {
@@ -69,32 +60,18 @@ async function buildTailwindContext(ctx: AsyncContext, track: TrackFile) {
   return design;
 }
 
-function createLoader<T>(ctx: AsyncContext, track: TrackFile, {
-  filepath,
-  legacy,
-  onError
-}: {
-  filepath: string;
-  legacy: boolean;
-  onError: (id: string, error: unknown, resourceType: string) => T;
-}) {
-  async function loadFile(id: string, base: string, resourceType: string) {
-    try {
-      return await loadModule(ctx, resolveJs(ctx, id, base), track) as T;
-    } catch (err){
-      return onError(id, err, resourceType);
+async function loadResource(ctx: AsyncContext, track: TrackFile, id: string, base: string, resourceType: string): Promise<unknown> {
+  try {
+    return await loadModule(resolveJs(id, base, ctx.tsconfigPath), track, ctx.tsconfigPath);
+  } catch (error){
+    console.error(`Unable to load ${resourceType}: ${id}`, error);
+
+    if(resourceType === "config"){
+      return {};
+    }
+
+    if(resourceType === "plugin"){
+      return () => {};
     }
   }
-
-  if(legacy){
-    const baseDir = dirname(filepath);
-    return async (id: string) => loadFile(id, baseDir, "module");
-  }
-
-  return async (id: string, base: string, resourceType: string) => {
-    return {
-      base,
-      module: await loadFile(id, base, resourceType)
-    };
-  };
 }

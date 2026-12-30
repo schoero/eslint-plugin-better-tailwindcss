@@ -83,7 +83,7 @@ const parseCssFile = (ctx: AsyncContext, resolvedPath: string): CssFile | undefi
       const layer = layerMatch ? layerMatch.groups?.layerName || "anonymous" : undefined;
 
       const cwd = dirname(resolvedPath);
-      const resolvedImportPath = resolveCss(ctx, importPath, cwd);
+      const resolvedImportPath = resolveCss(importPath, cwd, ctx.tsconfigPath);
 
       if(resolvedImportPath){
         imports.push({ layer, path: resolvedImportPath });

@@ -8,7 +8,6 @@ import { cache } from "./cache.js";
 import { RELOAD_PARAM, resolveSync } from "./reload-hook.js";
 import { resolveJs } from "./resolvers.js";
 
-import type { AsyncContext } from "../utils/context.js";
 import type { TrackFile } from "./tailwind-context.js";
 
 
@@ -22,10 +21,10 @@ let hookRegistered = false;
 
 // loads a config or plugin with its current content. Node never loads a module twice, a changed file is only read again under a new url.
 // the files it imports inherit the parameter from the hook, without it they would stay cached
-export async function loadModule(ctx: AsyncContext, path: string, track: TrackFile): Promise<unknown> {
+export async function loadModule(path: string, track: TrackFile, tsconfigPath: string | undefined): Promise<unknown> {
   registerReloadHook();
 
-  const files = getModuleDependencies(ctx, path);
+  const files = getModuleDependencies(path, tsconfigPath);
 
   for(const file of files){
     track(file);
@@ -60,8 +59,9 @@ function getFilesVersion(files: Set<string>): string {
   return hash("sha256", JSON.stringify(snapshot), "base64url");
 }
 
-// the file itself and the files it imports, except for installed packages. They only change when they are installed again
-function getModuleDependencies(ctx: AsyncContext, path: string, files = new Set<string>()): Set<string> {
+// the file itself and the files it imports. Installed packages that are imported by name are skipped, they only change when they are installed again.
+// relative imports are followed inside of installed packages too, so that an updated plugin is loaded again as a whole
+function getModuleDependencies(path: string, tsconfigPath: string | undefined, files = new Set<string>()): Set<string> {
   if(files.has(path)){
     return files;
   }
@@ -71,10 +71,10 @@ function getModuleDependencies(ctx: AsyncContext, path: string, files = new Set<
   for(const [, specifier] of readFileSync(path, "utf-8").matchAll(IMPORTS)){
     const file = specifier.startsWith(".")
       ? resolveRelativeImport(specifier, dirname(path))
-      : resolveLocalPackage(ctx, specifier, dirname(path));
+      : resolveLocalPackage(specifier, dirname(path), tsconfigPath);
 
     if(file){
-      getModuleDependencies(ctx, file, files);
+      getModuleDependencies(file, tsconfigPath, files);
     }
   }
 
@@ -91,9 +91,9 @@ function resolveRelativeImport(specifier: string, directory: string): string | u
 }
 
 // packages of a monorepo are linked into `node_modules`, but resolve to their directory outside of it
-function resolveLocalPackage(ctx: AsyncContext, specifier: string, directory: string): string | undefined {
+function resolveLocalPackage(specifier: string, directory: string, tsconfigPath: string | undefined): string | undefined {
   try {
-    const path = resolveJs(ctx, specifier, directory);
+    const path = resolveJs(specifier, directory, tsconfigPath);
     return isAbsolute(path) && isFile(path) && !path.includes(`${sep}node_modules${sep}`) ? path : undefined;
   } catch {}
 }

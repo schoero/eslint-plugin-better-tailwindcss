@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { resolve } from "node:path";
 
 import { cache } from "./cache.js";
@@ -12,6 +13,7 @@ export type TrackFile = (path: string) => void;
 interface CachedTailwindContext<TailwindContext> {
   context: TailwindContext;
   files: Record<string, number>;
+  version: string;
 }
 
 // the worker handles one operation at a time, this is the context the current operation used
@@ -41,19 +43,25 @@ export async function loadTailwindContext<TailwindContext>(
 
     const context = await build(ctx, track);
 
-    cached = { context, files };
+    cached = { context, files, version: getContextVersion(files) };
 
     // most rules use the context, counting it against the capacity would only evict it and force a rebuild.
-    // it is released instead when the config resolves to a different context, see `releaseTailwindContext()`
+    // the ESLint thread releases it instead, see `releaseTailwindContext()`
     cache.set(ctx.contextKey, cached, { files, weight: 0 });
   }
 
-  usedContext = { files: cached.files, version: cache.version(ctx.contextKey) ?? -1 };
+  usedContext = { files: cached.files, version: cached.version };
 
   return cached.context;
 }
 
-// drops a context that is no longer used because its config resolves to a different context.
+// a context that is released and built again from unchanged files keeps its version, so the results the ESLint thread cached for it stay valid
+function getContextVersion(files: Record<string, number>): string {
+  const snapshot = Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1);
+  return hash("sha256", JSON.stringify(snapshot), "base64url");
+}
+
+// drops a context that the ESLint thread no longer needs, because its config resolves to a different context or because the last linted files didn't use it.
 export function releaseTailwindContext(contextKey: string): boolean {
   return cache.delete(contextKey);
 }

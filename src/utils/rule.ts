@@ -25,6 +25,7 @@ import {
   getLiteralsBySvelteDirective
 } from "better-tailwindcss:parsers/svelte.js";
 import { getAttributesByVueStartTag, getLiteralsByVueAttribute } from "better-tailwindcss:parsers/vue.js";
+import { releaseIdleContexts } from "better-tailwindcss:tailwindcss/operation.js";
 import { SelectorKind } from "better-tailwindcss:types/rule.js";
 import { getLocByRange } from "better-tailwindcss:utils/ast.js";
 import { cache } from "better-tailwindcss:utils/cache.js";
@@ -191,6 +192,7 @@ export function createRule<
         if(!checkedFiles.has(ctx.sourceCode.ast)){
           checkedFiles.add(ctx.sourceCode.ast);
           cache.refresh();
+          releaseIdleContexts();
         }
 
         const options = getOptions();

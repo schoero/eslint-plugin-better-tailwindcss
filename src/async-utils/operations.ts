@@ -25,8 +25,8 @@ export interface Operations {
 export interface TailwindContextInfo {
   // the files the context was built from, with the modification time they had when they were read.
   files: Record<string, number>;
-  // changes whenever the worker builds the context again.
-  version: number;
+  // changes when one of the files changes.
+  version: string;
 }
 
 export interface OperationResponse<Result> {

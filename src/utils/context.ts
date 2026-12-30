@@ -1,7 +1,7 @@
 import { hash } from "node:crypto";
 import { resolve } from "node:path";
 
-import { createRunOperation } from "better-tailwindcss:tailwindcss/operation.js";
+import { dropContext, markContextUsed } from "better-tailwindcss:tailwindcss/operation.js";
 import { cache, cacheKey } from "better-tailwindcss:utils/cache.js";
 import { findPathRecursive } from "better-tailwindcss:utils/fs.js";
 import { resolveCss } from "better-tailwindcss:utils/resolvers.js";
@@ -27,6 +27,7 @@ export function async(ctx: Context): AsyncContext {
   const contextKey = getContextKey(ctx.installation, resolvedTailwindPath, resolvedTSConfigPath);
 
   releaseReplacedContext(ctx, contextKey);
+  markContextUsed(contextKey, ctx.version.major);
 
   return {
     contextKey,
@@ -63,12 +64,7 @@ function releaseReplacedContext(ctx: Context, contextKey: string) {
   }
 
   cache.delete(previous.contextKey);
-
-  // the context lives in the worker of the tailwind version that built it.
-  // releasing it only frees memory, a worker that times out or a version that is no longer installed must not fail linting
-  try {
-    createRunOperation({ version: { major: previous.major } })("releaseTailwindContext", previous.contextKey);
-  } catch {}
+  dropContext(previous.contextKey, previous.major);
 }
 
 // resolved again when the configured file is created or deleted

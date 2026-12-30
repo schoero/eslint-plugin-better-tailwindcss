@@ -15,6 +15,78 @@ import type {
 } from "better-tailwindcss:utils/operations.js";
 
 
+// a context that none of the last linted files used is released in the worker.
+// the limit doubles every time a released context has to be built again, at most `MAX_IDLE_DOUBLINGS` times
+const IDLE_LINTED_FILES = 100;
+const MAX_IDLE_DOUBLINGS = 5;
+
+interface ContextRecord {
+  lastUsedFile: number;
+  // the major version of the worker that holds the context
+  major: number;
+  // how often the context had to be built again after it was released
+  rebuilds: number;
+  released: boolean;
+}
+
+// what the ESLint thread knows about the contexts the workers hold.
+// not stored in `cache`: an evicted or cleared record would leave its context in the worker until the process ends
+const contextRecords = new Map<string, ContextRecord>();
+
+let lintedFiles = 0;
+
+// call once per linted file, idle is measured in linted files
+export function releaseIdleContexts(): void {
+  lintedFiles++;
+
+  for(const [contextKey, record] of contextRecords){
+    const limit = IDLE_LINTED_FILES * 2 ** Math.min(record.rebuilds, MAX_IDLE_DOUBLINGS);
+
+    if(record.released || lintedFiles - record.lastUsedFile <= limit){
+      continue;
+    }
+
+    // the results cached for the context stay valid, they are needed again if it is built again from unchanged files
+    record.released = true;
+    releaseContext(contextKey, record.major);
+  }
+}
+
+export function markContextUsed(contextKey: string, major: number): void {
+  const record = contextRecords.get(contextKey);
+
+  if(record){
+    record.lastUsedFile = lintedFiles;
+    record.major = major;
+  } else {
+    contextRecords.set(contextKey, { lastUsedFile: lintedFiles, major, rebuilds: 0, released: false });
+  }
+}
+
+// a released context that the worker answers with again had to be built again
+function markContextInWorker(contextKey: string): void {
+  const record = contextRecords.get(contextKey);
+
+  if(record?.released){
+    record.released = false;
+    record.rebuilds++;
+  }
+}
+
+// releases a context that is never used again, because its config resolves to a different context now
+export function dropContext(contextKey: string, major: number): void {
+  contextRecords.delete(contextKey);
+  releaseContext(contextKey, major);
+}
+
+// the context lives in the worker of the tailwind version that built it.
+// releasing it only frees memory, a worker that times out or a version that is no longer installed must not fail linting
+function releaseContext(contextKey: string, major: number): void {
+  try {
+    createRunOperation({ version: { major } })("releaseTailwindContext", contextKey);
+  } catch {}
+}
+
 export function createRunOperation(ctx: { version: Pick<Version, "major">; }): RunOperation {
   const workerPath = resolve(import.meta.dirname, `./tailwind.async.worker.v${ctx.version.major}.js`);
   const send = createSyncFn(workerPath, getWorkerOptions()) as SendOperation;
@@ -83,9 +155,13 @@ export function getOrRunOperationPerClass<Value>(
 
 // records the Tailwind CSS context the worker used together with the files it was built from.
 // results computed from it become stale as soon as one of these files changes, without a round trip to the worker.
-// a context that the worker built again has a new version, which makes the results computed from the previous one stale.
+// a context that the worker built again from changed files has a new version, which makes the results computed from the previous one stale.
 export function storeContext(ctx: AsyncContext, context: TailwindContextInfo | undefined): void {
-  if(!context || cache.get<number>(ctx.contextKey) === context.version){
+  if(context){
+    markContextInWorker(ctx.contextKey);
+  }
+
+  if(!context || cache.get<string>(ctx.contextKey) === context.version){
     return;
   }
 

@@ -336,6 +336,133 @@ describe.runIf(getTailwindCSSVersion().major >= 4)("tailwind context invalidatio
 
 });
 
+describe("config and plugin reloading", () => {
+
+  const { major } = getTailwindCSSVersion();
+
+  const createConfig = (color: string) => `{ theme: { extend: { colors: { ${color}: "#123456" } } } }`;
+  const createPlugin = (color: string) => `({ addUtilities }) => addUtilities({ ".text-${color}": { color: "#123456" } })`;
+
+  // `dependency.<extension>` is what the config or plugin imports
+  const formats = [
+    { extension: "cjs", name: "commonjs", reExport: `module.exports = require("./dependency.cjs");`, write: (value: string) => `module.exports = ${value};` },
+    { extension: "mjs", name: "es module", reExport: `export { default } from "./dependency.mjs";`, write: (value: string) => `export default ${value};` },
+    { extension: "mjs", name: "es module with top-level await", reExport: `export default (await import("./dependency.mjs")).default;`, write: (value: string) => `const value = await Promise.resolve(${value});\nexport default value;` },
+    { extension: "ts", name: "typescript", reExport: `import value from "./dependency";\nexport default value;`, write: (value: string) => `const value: unknown = ${value};\nexport default value;` },
+    // node can't run enums itself
+    { extension: "ts", name: "typescript with an enum", reExport: `import value from "./dependency.js";\nexport default value;`, write: (value: string) => `enum Enum { A }\nconst value: unknown = ${value};\nexport default value;` }
+  ];
+
+  const types = [
+    { create: createConfig, directive: "@config", type: "config" },
+    ...major >= 4 ? [{ create: createPlugin, directive: "@plugin", type: "plugin" }] : []
+  ];
+
+  const cases = types.flatMap(type => formats.map(format => ({ ...type, ...format })));
+
+  function createProject(files: Record<string, string>, entry: string, directive: string = "@config") {
+    return createDirectory({
+      "index.jsx": `export default () => <div class="text-brand text-primary" />;`,
+      "package.json": "{}",
+      "tailwind.css": `@import "tailwindcss";\n${directive} "./${entry}";`,
+      ...files
+    });
+  }
+
+  async function createLinter(cwd: string, entry: string) {
+    const ESLint = await loadESLint();
+    const linter = new ESLint({
+      cwd,
+      overrideConfig: {
+        ...TEST_SYNTAXES.jsx,
+        files: ["**/*.jsx"],
+        plugins: {
+          "better-tailwindcss": eslintPluginBetterTailwindCSS
+        },
+        rules: {
+          "better-tailwindcss/no-unknown-classes": "warn"
+        },
+        settings: {
+          "better-tailwindcss": major >= 4 ? { entryPoint: "./tailwind.css" } : { tailwindConfig: `./${entry}` }
+        }
+      },
+      overrideConfigFile: true
+    });
+
+    return async () => {
+      const [result] = await linter.lintFiles(join(cwd, "index.jsx"));
+      return result.messages.map(({ message }) => message);
+    };
+  }
+
+  // changes the color more than once, a file that is only stale from the second change on would otherwise go unnoticed
+  async function expectReload(lint: () => Promise<string[]>, path: string, write: (color: string) => string) {
+    expect(await lint()).toEqual([expect.stringContaining("text-primary")]);
+
+    changeFile(path, write("primary"));
+    expect(await lint()).toEqual([expect.stringContaining("text-brand")]);
+
+    changeFile(path, write("brand"));
+    expect(await lint()).toEqual([expect.stringContaining("text-primary")]);
+  }
+
+  it.each(cases)("should pick up a changed $name $type", async ({ create, directive, extension, write }) => {
+    const entry = `entry.${extension}`;
+    const writeColor = (color: string) => write(create(color));
+    const directory = createProject({ [entry]: writeColor("brand") }, entry, directive);
+
+    await expectReload(await createLinter(directory.directory, entry), directory.files[entry].path, writeColor);
+  });
+
+  it.each(cases)("should pick up a changed file that a $name $type imports", async ({ create, directive, extension, reExport, write }) => {
+    const entry = `entry.${extension}`;
+    const dependency = `dependency.${extension}`;
+    const writeColor = (color: string) => write(create(color));
+    const directory = createProject({ [dependency]: writeColor("brand"), [entry]: reExport }, entry, directive);
+
+    await expectReload(await createLinter(directory.directory, entry), directory.files[dependency].path, writeColor);
+  });
+
+  it("should pick up a changed file behind an import alias", async () => {
+    const writeColor = (color: string) => `export default ${createConfig(color)};`;
+    const directory = createProject({
+      "entry.mjs": `import preset from "#preset";\nexport default { presets: [preset] };`,
+      "package.json": JSON.stringify({ imports: { "#preset": "./preset.mjs" } }),
+      "preset.mjs": writeColor("brand")
+    }, "entry.mjs");
+
+    await expectReload(await createLinter(directory.directory, "entry.mjs"), directory.files["preset.mjs"].path, writeColor);
+  });
+
+  it.each([
+    { entry: `import preset from "@acme/preset";\nexport default { presets: [preset] };`, name: "es module", type: "module", write: (color: string) => `export default ${createConfig(color)};` },
+    { entry: `module.exports = { presets: [require("@acme/preset")] };`, name: "commonjs", type: "commonjs", write: (color: string) => `module.exports = ${createConfig(color)};` }
+  ])("should pick up a changed $name preset from another package of a monorepo", async ({ entry, type, write }) => {
+    const config = type === "module" ? "entry.mjs" : "entry.cjs";
+    const directory = createProject({
+      [config]: entry,
+      "packages/preset/index.js": write("brand"),
+      "packages/preset/package.json": JSON.stringify({ exports: "./index.js", name: "@acme/preset", type })
+    }, config);
+
+    mkdirSync(join(directory.directory, "node_modules/@acme"), { recursive: true });
+    symlinkSync(join(directory.directory, "packages/preset"), join(directory.directory, "node_modules/@acme/preset"), "junction");
+
+    await expectReload(await createLinter(directory.directory, config), directory.files["packages/preset/index.js"].path, write);
+  });
+
+  it("should pick up a changed config that is linted through a symlinked directory", async () => {
+    const writeColor = (color: string) => `module.exports = ${createConfig(color)};`;
+    const directory = createProject({ "entry.cjs": writeColor("brand") }, "entry.cjs");
+
+    const link = join(createDirectory({}).directory, "project");
+    symlinkSync(directory.directory, link, "dir");
+
+    await expectReload(await createLinter(link, "entry.cjs"), directory.files["entry.cjs"].path, writeColor);
+  });
+
+});
+
 describe("config path invalidation", () => {
 
   it("should build a released tailwind context again", async () => {

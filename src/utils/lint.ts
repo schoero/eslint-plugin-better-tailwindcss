@@ -23,6 +23,7 @@ export function lintClasses<
                 data: DataAndId["data"];
                 id: DataAndId["id"];
                 fix?: string;
+                group?: string;
                 message?: undefined;
                 warnings?: (Warning | undefined)[];
               }
@@ -40,6 +41,7 @@ export function lintClasses<
       | {
         message: string;
         fix?: string;
+        group?: string;
         warnings?: (Warning | undefined)[];
       }
 ): void {
@@ -50,6 +52,8 @@ export function lintClasses<
   const startsWithWhitespace = whitespaceChunks.length > 0 && whitespaceChunks[0] !== "";
 
   const fixedClasses = [...classChunks];
+
+  const results: { className: string; range: [number, number]; result: ReturnType<typeof report> & object; }[] = [];
 
   for(let classIndex = 0, stringIndex = 0; classIndex < classChunks.length; classIndex++){
 
@@ -76,21 +80,42 @@ export function lintClasses<
 
     const [literalStart] = literal.range;
 
-    if(typeof result === "object" && result.fix !== undefined){
+    const range: [number, number] = [
+      literalStart + startIndex + (literal.openingQuote?.length ?? 0) + (literal.closingBraces?.length ?? 0),
+      literalStart + endIndex + (literal.openingQuote?.length ?? 0) + (literal.closingBraces?.length ?? 0)
+    ];
+
+    if(result.fix !== undefined){
       fixedClasses[classIndex] = result.fix;
     }
 
+    results.push({ className, range, result });
+
+  }
+
+  // Reported in a second pass because a group can contain classes that come later in the literal.
+  for(const { className, range, result } of results){
+
+    const { fix, group } = result;
+
+    // ESLint skips a fix that touches another one. If every class of a group only had its own fix, some of them could
+    // be skipped and the remaining ones would leave the group half fixed.
+    const combinedFix = group === undefined
+      ? fix
+      : results.flatMap(({ range, result }) => {
+        return result.group === group && result.fix !== undefined
+          ? [{ range, text: result.fix }]
+          : [];
+      });
+
     ctx.report({
-      message: `Expected ${className} to be ${result.fix ?? ""}.`,
-      range: [
-        literalStart + startIndex + (literal.openingQuote?.length ?? 0) + (literal.closingBraces?.length ?? 0),
-        literalStart + endIndex + (literal.openingQuote?.length ?? 0) + (literal.closingBraces?.length ?? 0)
-      ],
+      message: `Expected ${className} to be ${fix ?? ""}.`,
+      range,
       ..."warnings" in result && { warnings: result.warnings },
       ..."data" in result && { data: result.data },
       ..."message" in result && { id: undefined, message: result.message },
       ..."id" in result && { id: result.id, message: undefined },
-      ...typeof result === "object" && result.fix !== undefined && { fix: result.fix }
+      ...fix !== undefined && { fix: combinedFix }
     });
 
   }

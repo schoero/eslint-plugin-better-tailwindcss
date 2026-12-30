@@ -1,4 +1,4 @@
-import type { JSRuleDefinition } from "eslint";
+import type { JSRuleDefinition, Rule } from "eslint";
 import type { BaseIssue, BaseSchema, Default, InferOutput, OptionalSchema, StrictObjectSchema } from "valibot";
 
 import type { CommonOptions } from "better-tailwindcss:options/descriptions.js";
@@ -210,7 +210,7 @@ export interface RuleContext<
                     : Data
                   : never;
                 id: MsgId;
-                fix?: string;
+                fix?: Rule.Fix[] | string;
                 warnings?: (Warning | undefined)[] | undefined;
               }
               : never
@@ -218,7 +218,7 @@ export interface RuleContext<
           : never
         )
       | {
-        fix?: string;
+        fix?: Rule.Fix[] | string;
         message?: string;
         warnings?: (Warning<Options> | undefined)[] | undefined;
       }

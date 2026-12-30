@@ -234,7 +234,7 @@ export function createRule<
                 data: rest.data,
                 loc,
                 ...fix !== undefined && {
-                  fix: fixer => fixer.replaceTextRange(range, fix)
+                  fix: fixer => applyFix(fixer, range, fix)
                 },
                 message: escapeMessage(messageStyle, augmentMessageWithWarnings(messages[rest.id], docs, warnings))
               });
@@ -244,7 +244,7 @@ export function createRule<
               return void ctx.report({
                 loc,
                 ...fix !== undefined && {
-                  fix: fixer => fixer.replaceTextRange(range, fix)
+                  fix: fixer => applyFix(fixer, range, fix)
                 },
                 message: escapeMessage(messageStyle, augmentMessageWithWarnings(rest.message, docs, warnings))
               });
@@ -276,6 +276,12 @@ export function createRule<
       }
     }
   } satisfies ESLintRule<Name, Messages, Options, Category, Recommended>;
+}
+
+function applyFix(fixer: Rule.RuleFixer, range: [number, number], fix: Rule.Fix[] | string) {
+  return typeof fix === "string"
+    ? fixer.replaceTextRange(range, fix)
+    : fix.map(({ range, text }) => fixer.replaceTextRange(range, text));
 }
 
 export function createRuleListener<Ctx extends Context>(ctx: Rule.RuleContext, context: Ctx, lintLiterals: (ctx: Ctx, literals: Literal[]) => void): Rule.RuleListener {

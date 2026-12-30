@@ -1,13 +1,16 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { enforceCanonicalClasses } from "better-tailwindcss:rules/enforce-canonical-classes.js";
-import { lint } from "better-tailwindcss:tests/utils/lint.js";
+import { eslint } from "better-tailwindcss:tests/utils/eslint.js";
+import { lint, TEST_SYNTAXES } from "better-tailwindcss:tests/utils/lint.js";
 import { css } from "better-tailwindcss:tests/utils/template.js";
+import { TestDirectory } from "better-tailwindcss:tests/utils/tmp.js";
 import { values } from "better-tailwindcss:tests/utils/values.js";
 import { getTailwindCSSVersion } from "better-tailwindcss:tests/utils/version.js";
 import { MatcherType, SelectorKind } from "better-tailwindcss:types/rule.js";
 
 import { getDefaultSelectors } from "../api/defaults.js";
+import eslintPluginBetterTailwindcss from "../configs/config.js";
 
 
 describe.runIf(getTailwindCSSVersion().major >= 4)(enforceCanonicalClasses.name, () => {
@@ -744,5 +747,26 @@ describe.runIf(getTailwindCSSVersion().major >= 4)(enforceCanonicalClasses.name,
         }
       ]
     });
+  });
+
+  it("should not lose classes when the fix of another rule touches one of the collapsed classes", async () => {
+    using _ = new TestDirectory({
+      "styles.css": css`
+        @import "tailwindcss";
+      `
+    }, { reuseDirectory: true });
+
+    const output = await eslint(`() => <img class=" w-10 h-10 flex" />`, [{
+      ...TEST_SYNTAXES.jsx,
+      plugins: {
+        "better-tailwindcss": eslintPluginBetterTailwindcss
+      },
+      rules: {
+        "better-tailwindcss/enforce-canonical-classes": ["warn", { entryPoint: "styles.css" }],
+        "better-tailwindcss/no-unnecessary-whitespace": "warn"
+      }
+    }]);
+
+    expect(output).toBe(`() => <img class="size-10 flex" />`);
   });
 });

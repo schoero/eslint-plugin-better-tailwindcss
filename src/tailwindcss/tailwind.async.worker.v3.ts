@@ -1,6 +1,10 @@
 import { runAsWorker } from "synckit";
 
-import { createOperationRunner, releaseTailwindContext } from "../async-utils/tailwind-context.js";
+import {
+  createOperationRunner,
+  observeHeapPressure,
+  releaseTailwindContext
+} from "../async-utils/tailwind-context.js";
 import { getClassOrder } from "./class-order.async.v3.js";
 import { createTailwindContext } from "./context.async.v3.js";
 import { getCustomComponentClasses } from "./custom-component-classes.async.v3.js";
@@ -48,4 +52,5 @@ const handlers: OperationHandlers = {
   }
 };
 
+observeHeapPressure();
 runAsWorker(createOperationRunner(handlers));

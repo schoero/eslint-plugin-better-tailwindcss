@@ -1,5 +1,7 @@
 import { hash } from "node:crypto";
 import { resolve } from "node:path";
+import { constants, PerformanceObserver } from "node:perf_hooks";
+import { getHeapStatistics } from "node:v8";
 
 import { cache } from "./cache.js";
 
@@ -16,10 +18,20 @@ interface CachedTailwindContext<TailwindContext> {
   version: string;
 }
 
+// node reports the kind of a garbage collection in `detail`, which its types don't declare
+interface GarbageCollectionEntry {
+  detail?: { kind?: number; };
+}
+
 // the worker handles one operation at a time, this is the context the current operation used
 let usedContext: TailwindContextInfo | undefined;
 
 let lastRefreshCount: number | undefined;
+
+// the contexts this thread holds, so that they can all be released when the heap runs full
+const contextKeys = new Set<string>();
+
+const MAX_HEAP_THRESHOLD = 512 * 1024 * 1024;
 
 // returns the Tailwind CSS context for the config of `ctx`, every config has its own context.
 // the context is built again when one of the files it was built from changes.
@@ -48,6 +60,7 @@ export async function loadTailwindContext<TailwindContext>(
     // most rules use the context, counting it against the capacity would only evict it and force a rebuild.
     // the ESLint thread releases it instead, see `releaseTailwindContext()`
     cache.set(ctx.contextKey, cached, { files, weight: 0 });
+    contextKeys.add(ctx.contextKey);
   }
 
   usedContext = { files: cached.files, version: cached.version };
@@ -63,7 +76,40 @@ function getContextVersion(files: Record<string, number>): string {
 
 // drops a context that the ESLint thread no longer needs, because its config resolves to a different context or because the last linted files didn't use it.
 export function releaseTailwindContext(contextKey: string): boolean {
+  contextKeys.delete(contextKey);
   return cache.delete(contextKey);
+}
+
+// tailwind's own caches grow with every new class, also in a context that is in use, until the worker runs out of memory and linting fails with a timeout.
+// a fixed threshold keeps the heap small enough that garbage collection stays fast, half of the limit leaves room when the limit is lower
+export function getHeapThreshold(heapSizeLimit: number): number {
+  return Math.min(MAX_HEAP_THRESHOLD, heapSizeLimit / 2);
+}
+
+// the contexts are built again on their next use. Built from unchanged files they keep their version, so the results the ESLint thread cached stay valid
+export function releaseContextsOnHeapPressure(usedHeapSize: number, threshold: number): boolean {
+  if(usedHeapSize <= threshold){
+    return false;
+  }
+
+  for(const contextKey of contextKeys){
+    cache.delete(contextKey);
+  }
+
+  contextKeys.clear();
+
+  return true;
+}
+
+// the heap is only checked after a major garbage collection, when it holds little more than what is still in use
+export function observeHeapPressure(): void {
+  const threshold = getHeapThreshold(getHeapStatistics().heap_size_limit);
+
+  new PerformanceObserver(list => {
+    if(list.getEntries().some(entry => (entry as GarbageCollectionEntry).detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR)){
+      releaseContextsOnHeapPressure(getHeapStatistics().used_heap_size, threshold);
+    }
+  }).observe({ entryTypes: ["gc"] });
 }
 
 // runs an operation in the worker and reports the context it used, so that the ESLint thread can cache the result.

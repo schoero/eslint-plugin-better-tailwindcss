@@ -1170,4 +1170,32 @@ describe(enforceConsistentVariableSyntax.name, () => {
       });
     }
   );
+
+  it.runIf(getTailwindCSSVersion().major >= 4)("should not convert theme variables passed to functions", () => {
+    lint(
+      enforceConsistentVariableSyntax,
+      {
+        valid: [
+          {
+            angular: `<img class="max-w-[theme(--breakpoint-md)]" />`,
+            html: `<img class="max-w-[theme(--breakpoint-md)]" />`,
+            jsx: `() => <img class="max-w-[theme(--breakpoint-md)]" />`,
+            svelte: `<img class="max-w-[theme(--breakpoint-md)]" />`,
+            vue: `<template><img class="max-w-[theme(--breakpoint-md)]" /></template>`,
+
+            options: [{ syntax: "variable" }]
+          },
+          {
+            angular: `<img class="max-w-[--theme(--breakpoint-md)]" />`,
+            html: `<img class="max-w-[--theme(--breakpoint-md)]" />`,
+            jsx: `() => <img class="max-w-[--theme(--breakpoint-md)]" />`,
+            svelte: `<img class="max-w-[--theme(--breakpoint-md)]" />`,
+            vue: `<template><img class="max-w-[--theme(--breakpoint-md)]" /></template>`,
+
+            options: [{ syntax: "variable" }]
+          }
+        ]
+      }
+    );
+  });
 });

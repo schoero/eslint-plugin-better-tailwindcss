@@ -409,6 +409,51 @@ describe(enforceConsistentLineWrapping.name, () => {
 
   });
 
+  it("should change the quotes in binary expressions and TypeScript type wrappers to backticks", () => {
+
+    const dirtyBinary = `"1 2 3 4 5 6 7 8 " + className`;
+    const cleanBinary = `\`\n  1 2 3\n  4 5 6\n  7 8\n\` + className`;
+
+    lint(
+      enforceConsistentLineWrapping,
+      {
+        invalid: [
+          {
+            jsx: `() => <img className={${dirtyBinary}} />`,
+            jsxOutput: `() => <img className={${cleanBinary}} />`,
+            svelte: `<img class={${dirtyBinary}} />`,
+            svelteOutput: `<img class={${cleanBinary}} />`,
+
+            errors: 1,
+            options: [{ classesPerLine: 3, indent: 2 }]
+          },
+          {
+            tsx: `const className = "1 2 3 4 5 6 7 8" as const;`,
+            tsxOutput: `const className = \`\n  1 2 3\n  4 5 6\n  7 8\n\` as const;`,
+
+            errors: 1,
+            options: [{ classesPerLine: 3, indent: 2 }]
+          },
+          {
+            tsx: `const className = "1 2 3 4 5 6 7 8" satisfies string;`,
+            tsxOutput: `const className = \`\n  1 2 3\n  4 5 6\n  7 8\n\` satisfies string;`,
+
+            errors: 1,
+            options: [{ classesPerLine: 3, indent: 2 }]
+          },
+          {
+            tsx: `const className = "1 2 3 4 5 6 7 8"!;`,
+            tsxOutput: `const className = \`\n  1 2 3\n  4 5 6\n  7 8\n\`!;`,
+
+            errors: 1,
+            options: [{ classesPerLine: 3, indent: 2 }]
+          }
+        ]
+      }
+    );
+
+  });
+
   it("should change the quotes in arrays to backticks", () => {
 
     const dirtyArray = `["1 2 3 4 5 6 7 8", "9 10 11 12 13 14 15 16"]`;

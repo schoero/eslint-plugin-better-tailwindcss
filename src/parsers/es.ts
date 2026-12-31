@@ -71,7 +71,11 @@ export const ES_CONTAINER_TYPES_TO_REPLACE_QUOTES: string[] = [
   "CallExpression",
   "VariableDeclarator",
   "ConditionalExpression",
-  "LogicalExpression"
+  "LogicalExpression",
+  "BinaryExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression"
 ];
 
 export const ES_CONTAINER_TYPES_TO_INSERT_BRACES: string[] = [

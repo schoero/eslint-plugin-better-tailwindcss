@@ -148,7 +148,10 @@ function lintLiterals(ctx: Context<typeof enforceConsistentVariableSyntax>, lite
           } as const;
         }
 
-        if(isBeginningOfArbitraryShorthand(charactersParentheses)){
+        // parentheses inside of square brackets are function calls, e.g. `[theme(--breakpoint-md)]`
+        const isInsideSquareBrackets = beforeParentheses.lastIndexOf("[") > beforeParentheses.lastIndexOf("]");
+
+        if(!isInsideSquareBrackets && isBeginningOfArbitraryShorthand(charactersParentheses)){
 
           const fixedClass = buildClass(ctx, {
             ...dissectedClass,
